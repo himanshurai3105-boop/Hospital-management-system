@@ -1,6 +1,7 @@
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
 const S = require("../utils/slotTime");
+const { sweepLeaveConflicts } = require("../utils/leaveConflicts");
 const Q = require("../utils/queueShift");
 
 // Har shift type ke liye alag: shift khatam hone par hi unfinished bookings agle din jaate hain
@@ -18,6 +19,7 @@ const rollover = async () => {
     );
     if (r.modifiedCount) console.log(`🔁 ${r.modifiedCount} ${shift}-shift bookings carried over to ${current}`);
   }
+  await sweepLeaveConflicts();
 };
 
 exports.startQueueRollover = () => {

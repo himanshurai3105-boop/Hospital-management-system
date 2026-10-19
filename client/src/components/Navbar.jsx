@@ -2,14 +2,21 @@ import { useState, useEffect, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getHomeLink } from "../utils/homeRoute";
+import api from "../services/api";
 
-// Har role ka menu: seedha link ya group (children ke saath)
+// Har role ka menu: seedha link ya group (children ke saath). badgeKey = ginti dikhane ke liye
 const MENUS = {
   patient: [
     { label: "Dashboard", to: "/patient/dashboard" },
     { label: "Book Appointment", to: "/patient/book-appointment" },
     { label: "Live Queue", to: "/patient/my-queue" },
-    { label: "History", to: "/patient/history" },
+       {
+      label: "History",
+      children: [
+        { label: "Appointments", to: "/patient/history" },
+        { label: "Refunds", to: "/patient/refunds" },
+      ],
+    },
     {
       label: "Health Records",
       children: [
@@ -32,9 +39,18 @@ const MENUS = {
         { label: "My Reviews", to: "/patient/my-feedback" },
       ],
     },
+    {
+      label: "Help",
+      children: [
+        { label: "FAQ", to: "/faq" },
+        { label: "Contact Us", to: "/contact" },
+        { label: "My Queries", to: "/my-queries" },
+      ],
+    },
   ],
   doctor: [
     { label: "Today's Appointments", to: "/doctor/appointments" },
+    { label: "My Leave", to: "/my-leave" },
     {
       label: "Patients",
       children: [
@@ -79,6 +95,8 @@ const MENUS = {
       ],
     },
     { label: "Appointments", to: "/admin/appointments" },
+    { label: "Queries", to: "/admin/queries", badgeKey: "queries" },
+    { label: "Leaves", to: "/admin/leaves", badgeKey: "leaves" },
     {
       label: "Hospital",
       children: [
@@ -86,12 +104,14 @@ const MENUS = {
         { label: "Equipment", to: "/admin/equipment" },
         { label: "Medicines", to: "/admin/medicines" },
         { label: "Lab Tests", to: "/admin/lab-tests" },
+        { label: "FAQ Manager", to: "/admin/faqs" },
       ],
     },
     {
       label: "Finance & Settings",
       children: [
         { label: "Payroll", to: "/admin/payroll" },
+        { label: "Refunds", to: "/admin/refunds" },
         { label: "Shift Settings", to: "/admin/shift-settings" },
       ],
     },
@@ -100,6 +120,8 @@ const MENUS = {
 
 const linkCls = ({ isActive }) => `nav-link-btn${isActive ? " active" : ""}`;
 const subCls = ({ isActive }) => `nav-sub${isActive ? " active" : ""}`;
+
+const Badge = ({ n }) => (n > 0 ? <span className="nav-badge">{n > 99 ? "99+" : n}</span> : null);
 
 const NavGroup = ({ item, openKey, setOpenKey }) => {
   const { pathname } = useLocation();
@@ -133,6 +155,8 @@ const Navbar = () => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [openKey, setOpenKey] = useState(null);
+  const [newQueries, setNewQueries] = useState(0);
+  const [pendingLeaves, setPendingLeaves] = useState(0);
   const ref = useRef(null);
 
   // Page badalte hi menu band
@@ -154,8 +178,41 @@ const Navbar = () => {
     };
   }, []);
 
+  // Admin: naye queries ki ginti (har 30 sec, tab wapas aane par, aur reply save hote hi)
+    useEffect(() => {
+    if (user?.role !== "admin") {
+      setNewQueries(0);
+      setPendingLeaves(0);
+      return undefined;
+    }
+    let alive = true;
+    const load = async () => {
+      if (document.hidden) return;
+      const [q, l] = await Promise.allSettled([api.get("/inquiries/stats"), api.get("/leaves/stats")]);
+      if (!alive) return;
+      if (q.status === "fulfilled") setNewQueries(q.value.data.new || 0);
+      if (l.status === "fulfilled") setPendingLeaves(l.value.data.pending || 0);
+    };
+    load();
+    const iv = setInterval(load, 30000);
+    window.addEventListener("queries-changed", load);
+    window.addEventListener("leaves-changed", load);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+      window.removeEventListener("queries-changed", load);
+      window.removeEventListener("leaves-changed", load);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [user?.role]);
+
+    const badgeFor = (item) => (item.badgeKey === "queries" ? newQueries : item.badgeKey === "leaves" ? pendingLeaves : 0);
+
   const home = getHomeLink(user);
-  const items = MENUS[user?.role] || (user ? [{ label: "Dashboard", to: home }] : []);
+    const items =
+    MENUS[user?.role] ||
+    (user ? [{ label: "Dashboard", to: home }, ...(["receptionist", "staff"].includes(user.role) ? [{ label: "My Leave", to: "/my-leave" }] : [])] : []);
 
   return (
     <nav className="app-nav" ref={ref}>
@@ -184,6 +241,7 @@ const Navbar = () => {
               ) : (
                 <NavLink key={item.to} to={item.to} className={linkCls}>
                   {item.label}
+                  <Badge n={badgeFor(item)} />
                 </NavLink>
               )
             )}

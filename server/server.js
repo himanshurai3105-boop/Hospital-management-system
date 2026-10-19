@@ -1,7 +1,9 @@
 process.env.TZ = "Asia/Kolkata"; // sabse upar, kisi require se pehle
 
-const express = require("express");
 const dotenv = require("dotenv");
+dotenv.config(); // env sabse pehle, taaki neeche ke saare modules ko mile
+
+const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -10,12 +12,12 @@ const connectDB = require("./config/db");
 const { startAutoCancelJob } = require("./jobs/autoCancelAppointments");
 const { startQueueRollover } = require("./jobs/queueRollover");
 
-dotenv.config();
 connectDB();
 
 const app = express();
 
-// Render/Vercel jaise hosts proxy ke peeche hote hain: sahi client IP ke liye
+// Render jaise hosts proxy ke peeche hote hain: sahi client IP ke liye
+// (1 = ek proxy. Agar Cloudflare jaisa dusra proxy bhi laga do to 2 karna)
 app.set("trust proxy", 1);
 
 // Health check (uptime monitor ke liye), rate limit aur CORS se pehle
@@ -28,6 +30,12 @@ const allowedOrigins = (process.env.CLIENT_URL || "")
   .split(",")
   .map((s) => s.trim().replace(/\/$/, ""))
   .filter(Boolean);
+
+const isProd = process.env.NODE_ENV === "production";
+if (!isProd) allowedOrigins.push("http://localhost:5173", "http://127.0.0.1:5173");
+if (isProd && !process.env.CLIENT_URL) {
+  console.warn("WARNING: CLIENT_URL is not set, so no browser origin is allowed by CORS");
+}
 
 app.use(
   cors({
@@ -48,10 +56,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// General limit. Hospital ke saare staff ek hi IP se aate hain aur kai pages har 15-30 sec par refresh hote hain, isliye bada rakha hai
+// General limit. Hospital WiFi par saare staff ek hi IP se aate hain aur kai pages har 15-30 sec par refresh hote hain
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 3000,
+  max: 10000,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many requests, please try again later" },
@@ -89,6 +97,13 @@ app.use("/api/room-requests", require("./routes/roomRequestRoutes"));
 app.use("/api/pharmacy", require("./routes/pharmacyRoutes"));
 app.use("/api/doctor-insights", require("./routes/doctorInsightsRoutes"));
 app.use("/api/lab", require("./routes/labRoutes"));
+app.use("/api/inquiries", require("./routes/inquiryRoutes"));
+app.use("/api/faqs", require("./routes/faqRoutes"));
+app.use("/api/auth", require("./routes/passwordRoutes"));
+app.use("/api/refunds", require("./routes/refundRoutes"));
+app.use("/api/leaves", require("./routes/leaveRoutes"));
+// Jo /api URL exist nahi karta, uska jawab JSON mein
+app.use("/api", (req, res) => res.status(404).json({ message: "Route not found" }));
 
 // Global error handler (stack trace client ko kabhi nahi jaata)
 app.use((err, req, res, next) => {

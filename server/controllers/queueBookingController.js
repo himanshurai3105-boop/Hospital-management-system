@@ -1,3 +1,4 @@
+const { leaveOn, describe } = require("../utils/leaveUtil");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment");
@@ -44,19 +45,9 @@ const placeAt = (index, settings, doctor) => {
   };
 };
 
-const refundPayment = async (paymentId, rupees) => {
-  try {
-    const Razorpay = require("razorpay");
-    const rz = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
-    const opts = { speed: "normal" };
-    if (rupees != null) opts.amount = Math.round(rupees * 100);
-    const r = await rz.payments.refund(paymentId, opts);
-    return r.id;
-  } catch (e) {
-    console.error("Refund failed:", e?.error?.description || e?.message || e);
-    return null;
-  }
-};
+const { issueRefund } = require("../utils/refunds");
+const refundPayment = async (paymentId, rupees, meta = {}) =>
+  (await issueRefund({ paymentId, amount: rupees, ...meta })).refundId;
 
 const validateQueueBooking = async (patientId, doctorId) => {
   const doctor = await User.findOne({ _id: doctorId, role: "doctor", bookingType: "queue" });
@@ -67,6 +58,8 @@ const validateQueueBooking = async (patientId, doctorId) => {
     return { status: 400, message: "Booking is closed for this doctor's shift right now." };
   }
   const queueDate = Q.queueDateFor(settings, doctor);
+    const lv = await leaveOn(doctor._id, queueDate);
+  if (lv) return { status: 409, message: `${doctor.name} is on leave from ${describe(lv)}. Please choose another doctor.` };
   if ((await countFor(doctor._id, queueDate)) >= DAILY_MAX) {
     return { status: 409, message: `This doctor is fully booked (${DAILY_MAX}/${DAILY_MAX}).` };
   }
@@ -115,7 +108,7 @@ exports.bookWithPayment = async (req, res) => {
 
     const v = await validateQueueBooking(req.user._id, doctorId);
     if (v.message) {
-      const rid = await refundPayment(razorpay_payment_id);
+      const rid = await refundPayment(razorpay_payment_id, undefined, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable", note: v.message });
       return res.status(v.status).json({
         message: `${v.message} ${rid ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
@@ -142,7 +135,7 @@ exports.bookWithPayment = async (req, res) => {
 
     if ((await countFor(v.doctor._id, v.queueDate)) > DAILY_MAX) {
       await Appointment.deleteOne({ _id: appt._id });
-      const rid = await refundPayment(razorpay_payment_id);
+      const rid = await refundPayment(razorpay_payment_id, undefined, { patient: req.user._id, doctor: v.doctor._id, reason: "slot_unavailable", note: "Doctor fully booked" });
       return res.status(409).json({
         message: `Doctor just got fully booked. ${rid ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
@@ -204,7 +197,12 @@ exports.cancel = async (req, res) => {
     const refund = Math.round(paid * pct * 100) / 100;
 
     let refundId = null;
-    if (refund > 0 && a.razorpayPaymentId) refundId = await refundPayment(a.razorpayPaymentId, refund);
+    if (refund > 0 && a.razorpayPaymentId) {
+  refundId = await refundPayment(a.razorpayPaymentId, refund, {
+    patient: a.patient, doctor: a.doctor, appointment: a._id,
+    reason: a.carriedOver ? "carried_over_cancel" : "patient_cancel", originalAmount: paid,
+  });
+}
 
     a.status = "cancelled";
     a.cancelReason = a.carriedOver ? "Cancelled by patient (carried over, full refund)" : "Cancelled by patient";
@@ -245,6 +243,7 @@ exports.getSwitchOptions = async (req, res) => {
       if (!Q.isOpen(settings, d)) continue;
       const qd = Q.queueDateFor(settings, d);
       if (qd !== a.queueDate) continue; // sirf usi din ki queue wale doctors
+      
       if ((await countFor(d._id, qd)) >= DAILY_MAX) continue;
       const queue = await loadQueue(d._id, qd);
       out.push({
@@ -279,14 +278,18 @@ exports.switchDoctor = async (req, res) => {
     if (!Q.isOpen(settings, nd)) return res.status(400).json({ message: "This doctor is not taking bookings now" });
     const qd = Q.queueDateFor(settings, nd);
     if (qd !== a.queueDate) return res.status(400).json({ message: "Doctor can be changed only within the same day's queue" });
-
+        if (await leaveOn(nd._id, qd)) return res.status(400).json({ message: "This doctor is on leave" });
     const paid = a.amountPaid ?? a.doctor.fees ?? 0;
     if ((nd.fees || 0) > paid) return res.status(400).json({ message: "Selected doctor's fee is higher than what you paid" });
     if ((await countFor(nd._id, qd)) >= DAILY_MAX) return res.status(409).json({ message: "This doctor is fully booked" });
 
     const diff = Math.round((paid - (nd.fees || 0)) * 100) / 100;
     let refundId = null;
-    if (diff > 0 && a.razorpayPaymentId) refundId = await refundPayment(a.razorpayPaymentId, diff);
+    if (diff > 0 && a.razorpayPaymentId) {
+  refundId = await refundPayment(a.razorpayPaymentId, diff, {
+    patient: a.patient, doctor: a.doctor._id, appointment: a._id, reason: "doctor_switch_diff", originalAmount: paid,
+  });
+}
 
     a.doctor = nd._id;
     a.seq = await nextSeq(nd._id, qd);

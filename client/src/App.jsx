@@ -68,6 +68,19 @@ import LabTests from "./pages/admin/LabTests";
 
 import LabDashboard from "./pages/staff/LabDashboard";
 
+import FaqPage from "./pages/FaqPage";
+import ContactPage from "./pages/ContactPage";
+import MyQueries from "./pages/MyQueries";
+import QueriesInbox from "./pages/admin/QueriesInbox";
+import FaqManager from "./pages/admin/FaqManager";
+
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import MyLeave from "./pages/MyLeave";
+import LeaveManager from "./pages/admin/LeaveManager";
+import Refunds from "./pages/admin/Refunds";
+import MyRefunds from "./pages/patient/MyRefunds";
+
 function App() {
   return (
     <AuthProvider>
@@ -459,6 +472,26 @@ function App() {
                     </ProtectedRoute>
                   }
                   />
+
+                  <Route path="/faq" element={<FaqPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/my-queries" element={<ProtectedRoute><MyQueries /></ProtectedRoute>} />
+                  <Route
+                    path="/admin/queries"
+                    element={<ProtectedRoute allowedRoles={["admin"]}><QueriesInbox /></ProtectedRoute>}
+                  />
+
+                  <Route
+                    path="/admin/faqs"
+                    element={<ProtectedRoute allowedRoles={["admin"]}><FaqManager /></ProtectedRoute>}
+                  />
+
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                      <Route path="/reset-password/:token" element={<ResetPassword />} />
+                      <Route path="/my-leave" element={<ProtectedRoute allowedRoles={["doctor", "receptionist", "staff"]}><MyLeave /></ProtectedRoute>} />
+                      <Route path="/admin/leaves" element={<ProtectedRoute allowedRoles={["admin"]}><LeaveManager /></ProtectedRoute>} />
+                      <Route path="/admin/refunds" element={<ProtectedRoute allowedRoles={["admin"]}><Refunds /></ProtectedRoute>} />
+                      <Route path="/patient/refunds" element={<ProtectedRoute allowedRoles={["patient"]}><MyRefunds /></ProtectedRoute>} />
                     </Routes>
                     <ToastContainer position="top-right" autoClose={2000} />
                   </BrowserRouter>

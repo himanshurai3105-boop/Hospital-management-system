@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Appointment = require("../models/Appointment");
 const User = require("../models/User"); // agar doctor model ka path/naam alag hai to badal do
 const S = require("../utils/slotTime");
+const { leaveOn, leavesInRange, idsOnLeave, describe } = require("../utils/leaveUtil");
 
 const ACTIVE = { $nin: ["cancelled"] };
 
@@ -40,12 +41,14 @@ exports.getOverview = async (req, res) => {
     const today = S.getTodayStr();
     const last = S.addDays(today, S.WINDOW_DAYS - 1);
     const booked = await loadBooked([doctor._id], today, last);
+    const leaves = await leavesInRange(doctor._id, today, last);
 
     const result = [];
     for (let i = 0; i < S.WINDOW_DAYS; i++) {
       const date = S.addDays(today, i);
       const day = S.buildDay(date, booked[`${doctor._id}|${date}`] || []);
-      result.push({ date, availableSlots: countFree(day) });
+            const lv = leaves.find((l) => l.from <= date && date <= l.to);
+      result.push({ date, availableSlots: lv ? 0 : countFree(day), onLeave: !!lv });
     }
     res.json(result);
   } catch (err) {
@@ -62,7 +65,10 @@ exports.getAvailability = async (req, res) => {
 
     const doctor = await getScheduledDoctor(req.params.doctorId);
     if (!doctor) return res.status(404).json({ message: "Doctor not found" });
-
+    const lv = await leaveOn(doctor._id, date);
+    if (lv) {
+      return res.json({ slots: S.buildDay(date, []).map((s) => ({ ...s, available: false })), onLeave: { from: lv.from, to: lv.to } });
+    }
     const booked = await loadBooked([doctor._id], date, date);
     res.json({ slots: S.buildDay(date, booked[`${doctor._id}|${date}`] || []) });
   } catch (err) {
@@ -84,8 +90,10 @@ exports.getFreeDoctors = async (req, res) => {
     const doctors = await User.find(filter)
       .select("name specialization fees experience avgRating totalReviews bookingType");
     const booked = await loadBooked(doctors.map((d) => d._id), date, date);
+        const onLeave = await idsOnLeave(doctors.map((d) => d._id), date);
 
     const result = doctors
+        .filter((d) => !onLeave.has(String(d._id)))
       .map((d) => {
         const free = countFree(S.buildDay(date, booked[`${d._id}|${date}`] || []));
         return { ...d.toObject(), availableSlots: free };
@@ -110,6 +118,8 @@ const validateBooking = async ({ patientId, doctorId, date, timeSlot }) => {
 
   const doctor = await getScheduledDoctor(doctorId);
   if (!doctor) return { status: 404, message: "Doctor not found" };
+    const lv = await leaveOn(doctor._id, date);
+  if (lv) return { status: 409, message: `${doctor.name} is on leave from ${describe(lv)}.` };
 
   // Ek patient, ek din, ek hi appointment
   const { start, end } = S.dayRange(date);
@@ -141,20 +151,8 @@ exports.precheck = async (req, res) => {
   }
 };
 
-const tryRefund = async (paymentId) => {
-  try {
-    const Razorpay = require("razorpay");
-    const rz = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
-    const r = await rz.payments.refund(paymentId, { speed: "normal" });
-    return r.id;
-  } catch (e) {
-    console.error("Auto refund failed:", e?.message || e);
-    return null;
-  }
-};
+const { issueRefund } = require("../utils/refunds");
+const tryRefund = async (paymentId, meta = {}) => (await issueRefund({ paymentId, ...meta })).refundId;
 
 // ---------- POST /scheduled/book-with-payment ----------
 exports.bookWithPayment = async (req, res) => {
@@ -176,7 +174,7 @@ exports.bookWithPayment = async (req, res) => {
     // 2. Slot + one-per-day + double booking check
     const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot });
     if (v.message) {
-      const refundId = await tryRefund(razorpay_payment_id);
+      const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" })
       return res.status(v.status).json({
         message: `${v.message} ${refundId ? "Your payment will be refunded." : `Payment could not be auto-refunded, contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
@@ -196,11 +194,12 @@ exports.bookWithPayment = async (req, res) => {
         paymentMethod: "online",
         razorpayOrderId: razorpay_order_id,
         razorpayPaymentId: razorpay_payment_id,
+        amountPaid: v.doctor.fees || 0,
       });
       return res.status(201).json(appt);
     } catch (e) {
       if (e.code === 11000) {
-        const refundId = await tryRefund(razorpay_payment_id);
+        const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" })
         return res.status(409).json({
           message: `This slot was just booked by someone else. ${refundId ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
         });

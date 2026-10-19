@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
+import { fmtDMY } from "../../utils/dates";
 
 const diseaseMap = {
   heart: "Cardiology", chest: "Cardiology", cardiac: "Cardiology",
@@ -48,13 +49,19 @@ const BookAppointment = () => {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [loadingCalendar, setLoadingCalendar] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(false);
+    const [leaveMap, setLeaveMap] = useState({});
+  const [dayLeave, setDayLeave] = useState(null);
   const [freeDoctors, setFreeDoctors] = useState(null); // null = abhi nahi mangaya
   const [loadingFree, setLoadingFree] = useState(false);
 
-  const fetchDoctors = async () => {
+    const fetchDoctors = async () => {
     try {
-      const res = await api.get("/doctors?forBooking=true");
+      const [res, lv] = await Promise.all([
+        api.get("/doctors?forBooking=true"),
+        api.get("/leaves/doctors-on-leave").catch(() => ({ data: [] })),
+      ]);
       setDoctors(res.data);
+      setLeaveMap(Object.fromEntries(lv.data.map((l) => [l.doctorId, l])));
     } catch (error) {
       console.error("Failed to refresh doctors");
     }
@@ -82,14 +89,16 @@ const BookAppointment = () => {
     setSearchParams({});
   };
 
-  const handleSelectDate = async (dateStr, doctorId = selectedDoctor?._id) => {
+    const handleSelectDate = async (dateStr, doctorId = selectedDoctor?._id) => {
     setSelectedDate(dateStr);
     setSelectedSlot(null);
     setFreeDoctors(null);
+    setDayLeave(null);
     setLoadingSlots(true);
     try {
       const res = await api.get(`/appointments/scheduled/availability/${doctorId}?date=${dateStr}`);
       setDaySlots(res.data.slots);
+      setDayLeave(res.data.onLeave || null);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load slots");
     } finally {
@@ -325,13 +334,13 @@ const BookAppointment = () => {
                         return (
                           <button
                             key={day.date}
-                            className={`btn btn-sm ${isSelected ? "btn-primary" : isFullDay ? "btn-outline-secondary" : "btn-outline-primary"}`}
+                            className={`btn btn-sm ${isSelected ? "btn-primary" : day.onLeave ? "btn-outline-danger" : isFullDay ? "btn-outline-secondary" : "btn-outline-primary"}`}
                             onClick={() => handleSelectDate(day.date)}
                             style={{ minWidth: "70px" }}
                           >
                             <div>{fmtDate(day.date)}</div>
                             {isToday && <small className="d-block fw-bold">Today</small>}
-                            <small>{isFullDay ? "Full" : `${day.availableSlots} slots`}</small>
+                            <small>{day.onLeave ? "On leave" : isFullDay ? "Full" : `${day.availableSlots} slots`}</small>
                           </button>
                         );
                       })}
@@ -340,6 +349,11 @@ const BookAppointment = () => {
                     {selectedDate && (
                       <>
                         <h6 className="mb-2">Available Times — {selectedDate}</h6>
+                        {dayLeave && (
+                        <div className="alert alert-danger py-2">
+                          The doctor is on leave from <strong>{fmtDMY(dayLeave.from)}</strong> to <strong>{fmtDMY(dayLeave.to)}</strong>. Please pick another date.
+                        </div>
+                      )}
                         {loadingSlots ? (
                           <p>Loading times...</p>
                         ) : noSlotsOnDate ? (
@@ -584,6 +598,9 @@ const BookAppointment = () => {
               {filteredDoctors.map((doc) => {
                 const isFull = doc.bookingType === "queue" && doc.todayBooked >= doc.dailyCapacity;
                 const fillPercent = Math.min(100, Math.round((doc.todayBooked / doc.dailyCapacity) * 100));
+                const leave = leaveMap[doc._id];
+                const onLeaveNow = !!leave && leave.from <= todayStr && todayStr <= leave.to;
+                const blocked = doc.bookingType === "queue" && onLeaveNow;
                 return (
                   <div className="col-sm-6 col-lg-4" key={doc._id}>
                     <div className="card shadow-sm p-3">
@@ -603,6 +620,12 @@ const BookAppointment = () => {
                       )}
                       <p className="mb-1">Experience: {doc.experience || 0} yrs</p>
                       <p className="mb-2">Fees: ₹{doc.fees || "N/A"}</p>
+                      {leave && (
+                    <div className={`leave-banner mb-2${onLeaveNow ? "" : " leave-banner--soon"}`}>
+                      {onLeaveNow ? "Not available today. " : "Upcoming leave: "}
+                      On leave {fmtDMY(leave.from)}{leave.to !== leave.from && ` to ${fmtDMY(leave.to)}`}
+                    </div>
+                  )}
 
                       {doc.bookingType === "queue" && (
                         <div className="mb-2">
@@ -623,10 +646,10 @@ const BookAppointment = () => {
 
                       <button
                         className="btn btn-primary btn-sm"
-                        disabled={isFull}
+                        disabled={isFull || blocked}
                         onClick={() => handleSelectDoctor(doc)}
                       >
-                        {isFull ? "Fully Booked Today" : doc.bookingType === "scheduled" ? "View Calendar" : "Check Availability"}
+                       {blocked ? "On leave" : isFull ? "Fully Booked Today" : doc.bookingType === "scheduled" ? "View Calendar" : "Check Availability"}
                       </button>
                     </div>
                   </div>

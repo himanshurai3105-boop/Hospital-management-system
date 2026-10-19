@@ -45,6 +45,9 @@ const Login = () => {
         <div className="mb-4">
           <label className="form-label">Password</label>
           <div className="pw-wrap">
+                      <div className="text-end mt-1">
+            <Link to="/forgot-password" className="small">Forgot password?</Link>
+          </div>
             <input
               type={showPw ? "text" : "password"} name="password" className="form-control"
               autoComplete="current-password" value={formData.password} onChange={handleChange} required

@@ -6,6 +6,7 @@ import Testimonials from "../components/Testimonials";
 import Tilt from "../components/Tilt";
 import { useAuth } from "../context/AuthContext";
 import { getHomeLink } from "../utils/homeRoute";
+import SiteFooter from "../components/SiteFooter";
 
 const Hero3D = lazy(() => import("../components/Hero3D"));
 
@@ -195,10 +196,7 @@ const Home = () => {
       </section>
 
       {/* Footer */}
-      <footer className="bg-dark text-white text-center py-4">
-        <p className="mb-1 fw-semibold">🏥 CityCare Hospital</p>
-        <p className="mb-0 text-white-50 small">© 2026 CityCare Hospital Management System. All rights reserved.</p>
-      </footer>
+      <SiteFooter />
     </>
   );
 };

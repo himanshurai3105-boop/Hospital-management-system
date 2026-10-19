@@ -1,24 +1,29 @@
 const cron = require("node-cron");
-const Razorpay = require("razorpay");
 const Appointment = require("../models/Appointment");
 const S = require("../utils/slotTime");
+const { issueRefund } = require("../utils/refunds");
 
 const MAX_CARRY_DAYS = 3; // queue booking itne din se zyada carry nahi hogi
 
-const cancelAndRefund = async (razorpay, appt, reason) => {
+const cancelAndRefund = async (appt, reason, refundReason) => {
   appt.status = "cancelled";
   appt.cancelReason = reason;
 
   if (appt.paymentStatus === "paid" && appt.razorpayPaymentId) {
-    try {
-      const refund = await razorpay.payments.refund(appt.razorpayPaymentId, {});
-      appt.paymentStatus = "refunded";
-      appt.razorpayRefundId = refund.id;
-      if (appt.amountPaid != null) appt.refundAmount = appt.amountPaid;
-      console.log(`✅ Refunded appointment ${appt._id} — Refund ID: ${refund.id}`);
-    } catch (refundError) {
-      appt.paymentStatus = "refund_pending";
-      console.error(`❌ Refund failed for appointment ${appt._id}:`, refundError.message);
+    const r = await issueRefund({
+      paymentId: appt.razorpayPaymentId,
+      reason: refundReason,
+      note: reason,
+      patient: appt.patient,
+      doctor: appt.doctor,
+      appointment: appt._id,
+      originalAmount: appt.amountPaid,
+    });
+    appt.paymentStatus = r.ok ? "refunded" : "refund_pending";
+    if (r.ok) {
+      appt.razorpayRefundId = r.refundId;
+      if (r.record?.amount != null) appt.refundAmount = r.record.amount;
+      console.log(`✅ Refunded appointment ${appt._id} (${r.refundId})`);
     }
   }
   await appt.save();
@@ -26,23 +31,17 @@ const cancelAndRefund = async (razorpay, appt, reason) => {
 
 const autoCancelUnattendedAppointments = async () => {
   try {
-    const razorpay = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
-
     const today = S.getTodayStr();
     const startOfToday = S.dayRange(today).start; // IST midnight
 
-    // 1. Special (calendar) aur purani bookings: date nikal gayi, doctor ne nahi dekha.
-    //    Naye queue bookings (queueDate wali) yahan nahi aate, unhe queueRollover sambhalta hai.
+    // 1. Special (calendar) aur purani bookings: date nikal gayi, doctor ne nahi dekha
     const overdue = await Appointment.find({
       $or: [{ bookingType: { $ne: "queue" } }, { queueDate: { $exists: false } }],
       date: { $lt: startOfToday },
       status: { $in: ["pending", "confirmed"] },
     });
     for (const appt of overdue) {
-      await cancelAndRefund(razorpay, appt, "Doctor did not attend the appointment on the scheduled date");
+      await cancelAndRefund(appt, "Doctor did not attend the appointment on the scheduled date", "doctor_absent");
     }
 
     // 2. Naye queue bookings jo MAX_CARRY_DAYS se zyada din se carry ho rahi hain
@@ -54,7 +53,7 @@ const autoCancelUnattendedAppointments = async () => {
       priorityDate: { $lt: oldestAllowed },
     });
     for (const appt of stale) {
-      await cancelAndRefund(razorpay, appt, `Not seen within ${MAX_CARRY_DAYS} days, cancelled with full refund`);
+      await cancelAndRefund(appt, `Not seen within ${MAX_CARRY_DAYS} days, cancelled with full refund`, "stale_booking");
     }
 
     const total = overdue.length + stale.length;
@@ -69,7 +68,6 @@ const startAutoCancelJob = () => {
     console.log("Running auto-cancel job for unattended appointments...");
     autoCancelUnattendedAppointments();
   });
-
   console.log("✅ Auto-cancel appointment job scheduled (runs every hour).");
 };
 
