@@ -1,154 +1,154 @@
 const Razorpay = require("razorpay");
-const crypto = require("crypto");
+const mongoose = require("mongoose");
 const MedicineOrder = require("../models/MedicineOrder");
-const Report = require("../models/Report");
+const Appointment = require("../models/Appointment");
+const RoomBooking = require("../models/RoomBooking");
+const { verifyPayment } = require("../utils/payments");
+const { issueRefund } = require("../utils/refunds");
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+const razorpay = () =>
+  new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+
+const MAX_AMOUNT = 500000; // ₹5 lakh, ek order ki upper limit
+
+// Payment verify karke record ko "paid" karta hai. Galat amount par paisa wapas.
+const settle = async (res, { body, expectedRupees, patient, markPaid }) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+  try {
+    await verifyPayment({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      signature: razorpay_signature,
+      expectedRupees,
+    });
+  } catch (e) {
+    if (e.refundable) {
+      const r = await issueRefund({ paymentId: razorpay_payment_id, reason: "other", note: e.message, patient });
+      return res.status(400).json({
+        message: `${e.message}. ${r.ok ? "The payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
+      });
+    }
+    return res.status(e.status || 500).json({ message: e.message });
+  }
+  const doc = await markPaid({ razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id });
+  return doc;
+};
 
 // @route POST /api/payments/create-order
 exports.createRazorpayOrder = async (req, res) => {
   try {
-    const { amount } = req.body;
-
-    if (!amount || amount <= 0) {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
       return res.status(400).json({ message: "Invalid amount" });
     }
 
-    const options = {
+    const order = await razorpay().orders.create({
       amount: Math.round(amount * 100),
       currency: "INR",
       receipt: `receipt_${Date.now()}`,
-    };
-
-    const order = await razorpay.orders.create(options);
+    });
     res.json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("create-order failed:", error?.error?.description || error.message);
+    res.status(500).json({ message: "Could not start the payment. Please try again." });
   }
 };
 
 // @route POST /api/payments/verify/medicine-order
 exports.verifyMedicineOrderPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = req.body;
+    const { orderId } = req.body;
+    if (!mongoose.isValidObjectId(orderId)) return res.status(400).json({ message: "Invalid order" });
 
-    const sign = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(sign)
-      .digest("hex");
-
-    if (expectedSign !== razorpay_signature) {
-      return res.status(400).json({ message: "Invalid payment signature" });
-    }
-
-    const order = await MedicineOrder.findById(orderId);
+    const order = await MedicineOrder.findOne({ _id: orderId, patient: req.user._id });
     if (!order) return res.status(404).json({ message: "Order not found" });
+    if (order.paymentStatus === "paid") return res.status(409).json({ message: "This order is already paid" });
+    if (order.status === "cancelled") return res.status(400).json({ message: "This order was cancelled" });
 
-    order.paymentStatus = "paid";
-    order.razorpayOrderId = razorpay_order_id;
-    order.razorpayPaymentId = razorpay_payment_id;
-    await order.save();
-
-    res.json({ message: "Payment verified successfully", order });
+    const saved = await settle(res, {
+      body: req.body,
+      expectedRupees: order.totalAmount,
+      patient: req.user._id,
+      markPaid: (ids) =>
+        MedicineOrder.findOneAndUpdate(
+          { _id: order._id, paymentStatus: "unpaid" },
+          { $set: { paymentStatus: "paid", ...ids } },
+          { new: true }
+        ),
+    });
+    if (res.headersSent) return;
+    if (!saved) return res.status(409).json({ message: "This order is already paid" });
+    res.json({ message: "Payment verified successfully", order: saved });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Payment verification failed. Contact support if money was deducted." });
   }
 };
 
-// @route POST /api/payments/verify/report-medicine
-exports.verifyReportMedicinePayment = async (req, res) => {
+// Room ke din (frontend ke calculateAmount jaisa hi)
+const roomAmount = (booking) => {
+  const days = Math.max(1, Math.ceil((new Date(booking.toDate) - new Date(booking.fromDate)) / 86400000));
+  return days * (booking.room?.pricePerDay || 0);
+};
+
+// @route POST /api/payments/verify/room-booking
+exports.verifyRoomBookingPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, reportId, medicineItemId } = req.body;
+    const { bookingId } = req.body;
+    if (!mongoose.isValidObjectId(bookingId)) return res.status(400).json({ message: "Invalid booking" });
 
-    const sign = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(sign)
-      .digest("hex");
+    const booking = await RoomBooking.findOne({ _id: bookingId, patient: req.user._id }).populate("room", "pricePerDay");
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (booking.paymentStatus === "paid") return res.status(409).json({ message: "This booking is already paid" });
+    if (booking.status === "cancelled") return res.status(400).json({ message: "This booking was cancelled" });
 
-    if (expectedSign !== razorpay_signature) {
-      return res.status(400).json({ message: "Invalid payment signature" });
-    }
-
-    const report = await Report.findById(reportId);
-    if (!report) return res.status(404).json({ message: "Report not found" });
-
-    const item = report.prescribedMedicines.id(medicineItemId);
-    if (!item) return res.status(404).json({ message: "Medicine item not found" });
-
-    item.paymentStatus = "paid";
-    item.razorpayOrderId = razorpay_order_id;
-    item.razorpayPaymentId = razorpay_payment_id;
-    await report.save();
-
-    res.json({ message: "Payment verified successfully", report });
+    const saved = await settle(res, {
+      body: req.body,
+      expectedRupees: roomAmount(booking),
+      patient: req.user._id,
+      markPaid: (ids) =>
+        RoomBooking.findOneAndUpdate(
+          { _id: booking._id, paymentStatus: "unpaid" },
+          { $set: { paymentStatus: "paid", ...ids } },
+          { new: true }
+        ),
+    });
+    if (res.headersSent) return;
+    if (!saved) return res.status(409).json({ message: "This booking is already paid" });
+    res.json({ message: "Payment verified successfully", booking: saved });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Payment verification failed. Contact support if money was deducted." });
   }
 };
 
 // @route POST /api/payments/verify/appointment
-// @desc  Verify payment for a doctor appointment
+// @desc  Patient ki apni unpaid appointment ka payment
 exports.verifyAppointmentPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, appointmentId } = req.body;
+    const { appointmentId } = req.body;
+    if (!mongoose.isValidObjectId(appointmentId)) return res.status(400).json({ message: "Invalid appointment" });
 
-    const sign = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(sign)
-      .digest("hex");
-
-    if (expectedSign !== razorpay_signature) {
-      return res.status(400).json({ message: "Invalid payment signature" });
-    }
-
-    const Appointment = require("../models/Appointment");
-    const appointment = await Appointment.findById(appointmentId);
+    const appointment = await Appointment.findOne({ _id: appointmentId, patient: req.user._id }).populate("doctor", "fees");
     if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+    if (appointment.paymentStatus !== "unpaid") return res.status(409).json({ message: "This appointment is already paid" });
 
-    appointment.paymentStatus = "paid";
-    appointment.razorpayOrderId = razorpay_order_id;
-    appointment.razorpayPaymentId = razorpay_payment_id;
-    await appointment.save();
-
-    res.json({ message: "Payment verified successfully", appointment });
+    const saved = await settle(res, {
+      body: req.body,
+      expectedRupees: appointment.doctor?.fees || 0,
+      patient: req.user._id,
+      markPaid: (ids) =>
+        Appointment.findOneAndUpdate(
+          { _id: appointment._id, paymentStatus: "unpaid" },
+          { $set: { paymentStatus: "paid", ...ids } },
+          { new: true }
+        ),
+    });
+    if (res.headersSent) return;
+    if (!saved) return res.status(409).json({ message: "This appointment is already paid" });
+    res.json({ message: "Payment verified successfully", appointment: saved });
   } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-// @route POST /api/payments/verify/room-booking
-// @desc  Verify payment for a room/bed booking
-exports.verifyRoomBookingPayment = async (req, res) => {
-  try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId } = req.body;
-
-    const sign = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(sign)
-      .digest("hex");
-
-    if (expectedSign !== razorpay_signature) {
-      return res.status(400).json({ message: "Invalid payment signature" });
-    }
-
-    const RoomBooking = require("../models/RoomBooking");
-    const booking = await RoomBooking.findById(bookingId);
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
-
-    booking.paymentStatus = "paid";
-    booking.razorpayOrderId = razorpay_order_id;
-    booking.razorpayPaymentId = razorpay_payment_id;
-    await booking.save();
-
-    res.json({ message: "Payment verified successfully", booking });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Payment verification failed. Contact support if money was deducted." });
   }
 };

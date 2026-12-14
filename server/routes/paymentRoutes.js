@@ -3,16 +3,15 @@ const router = express.Router();
 const {
   createRazorpayOrder,
   verifyMedicineOrderPayment,
-  verifyReportMedicinePayment,
   verifyAppointmentPayment,
   verifyRoomBookingPayment,
 } = require("../controllers/paymentController");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, authorize } = require("../middleware/authMiddleware");
 
-router.post("/create-order", protect, createRazorpayOrder);
-router.post("/verify/medicine-order", protect, verifyMedicineOrderPayment);
-router.post("/verify/report-medicine", protect, verifyReportMedicinePayment);
-router.post("/verify/appointment", protect, verifyAppointmentPayment);
-router.post("/verify/room-booking", protect, verifyRoomBookingPayment);
+// create-order: patient, receptionist aur pharmacist (staff) teeno use karte hain
+router.post("/create-order", protect, authorize("patient", "receptionist", "staff"), createRazorpayOrder);
+router.post("/verify/medicine-order", protect, authorize("patient"), verifyMedicineOrderPayment);
+router.post("/verify/appointment", protect, authorize("patient"), verifyAppointmentPayment);
+router.post("/verify/room-booking", protect, authorize("patient"), verifyRoomBookingPayment);
 
 module.exports = router;

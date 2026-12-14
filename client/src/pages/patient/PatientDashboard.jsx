@@ -1,4 +1,7 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import api from "../../services/api";
+import { followUpInfo, bookFollowUpLink, fmtDate } from "../../utils/followUp";
 import { useAuth } from "../../context/AuthContext";
 import Navbar from "../../components/Navbar";
 import Tilt from "../../components/Tilt";
@@ -11,11 +14,31 @@ const TILES = [
   { to: "/patient/reports", icon: "📝", title: "Reports", text: "Doctor and lab reports", color: "orange" },
   { to: "/patient/medicine-history", icon: "💊", title: "Medicines", text: "What was prescribed and collected", color: "green" },
   { to: "/patient/checkups", icon: "🧪", title: "Checkups", text: "Scheduled tests and results", color: "pink" },
-  { to: "/patient/book-room", icon: "🛏️", title: "Rooms", text: "Book a room or bed", color: "red" },
+  { to: "/patient/book-room", icon: "🛏️", title: "Rooms", text: "Room rates and free beds", color: "red" },
 ];
 
 const PatientDashboard = () => {
   const { user } = useAuth();
+  const [followUp, setFollowUp] = useState(null);
+
+  // Sabse paas wala aane wala follow-up (agle 14 din mein)
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/reports/my")
+      .then((res) => {
+        const next = res.data
+          .filter((r) => r.followUpDate)
+          .map((r) => ({ r, info: followUpInfo(r.followUpDate) }))
+          .filter((x) => x.info.upcoming && x.info.days <= 14)
+          .sort((a, b) => a.info.days - b.info.days)[0];
+        if (alive) setFollowUp(next || null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <>
@@ -25,6 +48,21 @@ const PatientDashboard = () => {
           <h2>Welcome, {user?.name}</h2>
           <p>Book visits, follow your queue and see your reports, all in one place.</p>
         </div>
+
+        {followUp && (
+          <div className="alert alert-info d-flex align-items-center flex-wrap gap-2 shadow-sm">
+            <span style={{ fontSize: "1.5rem" }}>📅</span>
+            <div>
+              <strong>{followUp.info.days === 0 ? "Your follow-up is today" : followUp.info.days === 1 ? "Your follow-up is tomorrow" : `Follow-up in ${followUp.info.days} days`}</strong>
+              <div className="small">
+                Dr. {followUp.r.doctor?.name} asked you to come back on {fmtDate(followUp.r.followUpDate)}.
+              </div>
+            </div>
+            <Link to={bookFollowUpLink(followUp.r.doctor)} className="btn btn-success btn-sm ms-auto">
+              Book follow-up
+            </Link>
+          </div>
+        )}
 
         <div className="row g-3 g-md-4">
           {TILES.map((t) => (

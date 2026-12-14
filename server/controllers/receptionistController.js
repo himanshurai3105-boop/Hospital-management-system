@@ -1,21 +1,28 @@
 const User = require("../models/User");
 const Appointment = require("../models/Appointment");
-const ShiftSettings = require("../models/ShiftSettings");
-const { getSessions, getNextSlot, isWithinBookingWindow } = require("../utils/scheduleHelper");
+const mongoose = require("mongoose");
+const S = require("../utils/slotTime");
+const Q = require("../controllers/queueBookingController");
+const { DAILY_MAX } = require("../utils/queueShift");
+const { leaveOn } = require("../utils/leaveUtil");
+const { verifyPayment } = require("../utils/payments");
+const { issueRefund } = require("../utils/refunds");
+const { notifyBooking } = require("../utils/notify");
 
 // @route GET /api/receptionist/patients/search?q=
 // @desc  Receptionist - search existing patients by name/hospitalId/phone
 exports.searchPatients = async (req, res) => {
   try {
-    const { q } = req.query;
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 50) : "";
     if (!q) return res.json([]);
+    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 
     const patients = await User.find({
       role: "patient",
       $or: [
-        { name: { $regex: q, $options: "i" } },
-        { hospitalId: { $regex: q, $options: "i" } },
-        { phone: { $regex: q, $options: "i" } },
+        { name: rx },
+        { hospitalId: rx },
+        { phone: rx },
       ],
     }).select("-password").limit(10);
 
@@ -31,7 +38,7 @@ exports.registerWalkInPatient = async (req, res) => {
   try {
     const { name, email, phone, age, gender, address, password } = req.body;
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email: typeof email === "string" ? email.trim().toLowerCase() : "" });
     if (existing) return res.status(400).json({ message: "A patient with this email already exists" });
 
     const patient = await User.create({
@@ -61,7 +68,7 @@ exports.registerWalkInPatient = async (req, res) => {
 // @desc  Receptionist - list all active doctors (for booking)
 exports.getDoctorsForBooking = async (req, res) => {
   try {
-    const doctors = await User.find({ role: "doctor", isActive: true }).select("-password");
+    const doctors = await User.find({ role: "doctor", isActive: true }).select("-password -baseSalary");
     res.json(doctors);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -69,122 +76,138 @@ exports.getDoctorsForBooking = async (req, res) => {
 };
 
 // @route POST /api/receptionist/appointments/book
-// @desc  Receptionist - book a queue-type appointment for a patient (cash or marks pending for online)
+// @desc  Receptionist - patient ke liye queue (daily) booking. Wahi queue jo patient app use karta hai,
+//        taaki token number, 100/din limit, leave aur "ek din ek appointment" sab ek jaisa rahe.
 exports.bookAppointmentForPatient = async (req, res) => {
   try {
     const { patientId, doctorId, reason, paymentMethod } = req.body; // paymentMethod: "cash" or "online"
+    if (!["cash", "online"].includes(paymentMethod)) {
+      return res.status(400).json({ message: "Select cash or online payment" });
+    }
+    if (!mongoose.isValidObjectId(patientId) || !mongoose.isValidObjectId(doctorId)) {
+      return res.status(400).json({ message: "Select a patient and a doctor" });
+    }
 
-    const patient = await User.findOne({ _id: patientId, role: "patient" });
+    const patient = await User.findOne({ _id: patientId, role: "patient", isActive: { $ne: false } });
     if (!patient) return res.status(404).json({ message: "Patient not found" });
 
-    const doctor = await User.findOne({ _id: doctorId, role: "doctor" });
+    const doctor = await User.findOne({ _id: doctorId, role: "doctor" }).select("bookingType");
     if (!doctor) return res.status(404).json({ message: "Doctor not found" });
-
     if (doctor.bookingType === "scheduled") {
-      return res.status(400).json({ message: "Use the calendar booking endpoint for this doctor." });
+      return res.status(400).json({ message: "This doctor uses calendar booking. The patient can book a slot from the app." });
     }
 
-    const settings = await ShiftSettings.getSettings();
-    if (!isWithinBookingWindow(settings, doctor.shiftType)) {
-      return res.status(400).json({ message: `Booking is currently closed for ${doctor.shiftType} shift doctors.` });
-    }
+    // Isi patient ki pichli adhuri online booking (payment nahi hui) hata do
+    await Appointment.updateMany(
+      { patient: patient._id, status: "pending", paymentStatus: "unpaid" },
+      { $set: { status: "cancelled", cancelReason: "Online payment not completed" } }
+    );
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
+    const v = await Q.validateQueueBooking(patient._id, doctorId);
+    if (v.message) return res.status(v.status).json({ message: v.message });
 
-    const bookedCount = await Appointment.countDocuments({
-      doctor: doctor._id,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      status: { $in: ["confirmed", "waiting"] },
-    });
-
-    const sessions = getSessions(settings, doctor.shiftType);
-    const slot = getNextSlot(sessions, doctor.avgConsultationTime || 15, bookedCount);
-    if (!slot) return res.status(400).json({ message: "Doctor is fully booked for today." });
+    const base = {
+      patient: patient._id,
+      doctor: v.doctor._id,
+      date: S.toDbDate(v.queueDate),
+      reason: reason ? String(reason).slice(0, 500) : undefined,
+      bookingType: "queue",
+      queueDate: v.queueDate,
+      priorityDate: v.queueDate,
+      amountPaid: v.doctor.fees || 0,
+    };
 
     if (paymentMethod === "cash") {
-      // Cash collected in person right now — treat as paid immediately
-      const confirmedCount = await Appointment.countDocuments({
-        doctor: doctor._id,
-        date: { $gte: startOfDay, $lte: endOfDay },
-        status: "confirmed",
-      });
-      const finalStatus = confirmedCount < 30 ? "confirmed" : "waiting";
-
+      // Cash abhi counter par mila, seedha queue mein
+      const seq = await Q.nextSeq(v.doctor._id, v.queueDate);
       const appointment = await Appointment.create({
-        patient: patient._id,
-        doctor: doctor._id,
-        date: new Date(),
-        timeSlot: slot.timeSlot,
-        reason,
-        status: finalStatus,
-        paymentStatus: "paid",
-        paymentMethod: "cash",
+        ...base, seq, timeSlot: `Token #${seq}`, status: "confirmed", paymentStatus: "paid", paymentMethod: "cash",
       });
-
-      return res.status(201).json({ appointment, message: "Cash payment recorded. Appointment booked." });
+      if ((await Q.countFor(v.doctor._id, v.queueDate)) > DAILY_MAX) {
+        await Appointment.deleteOne({ _id: appointment._id });
+        return res.status(409).json({ message: "Doctor just got fully booked. Please return the cash or choose another doctor." });
+      }
+      notifyBooking(appointment);
+      Q.notifyUpcoming(v.doctor._id, v.queueDate);
+      return res.status(201).json({ appointment, message: `Cash payment recorded. Token #${seq} booked.` });
     }
 
-    // Online — appointment stays "pending" until the patient/receptionist completes payment via Razorpay
+    // Online: payment hone tak "pending" (queue mein nahi ginti), token payment ke baad milta hai
     const appointment = await Appointment.create({
-      patient: patient._id,
-      doctor: doctor._id,
-      date: new Date(),
-      timeSlot: slot.timeSlot,
-      reason,
-      status: "pending",
-      paymentStatus: "unpaid",
-      paymentMethod: "online",
+      ...base, timeSlot: "Awaiting payment", status: "pending", paymentStatus: "unpaid", paymentMethod: "online",
     });
-
     res.status(201).json({ appointment, message: "Appointment created. Complete online payment to confirm." });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Booking failed" });
   }
 };
 
 // @route PUT /api/receptionist/appointments/:id/verify-online-payment
-// @desc  Receptionist - verify Razorpay payment for a pending appointment they created
+// @desc  Receptionist - pending appointment ka Razorpay payment verify karke queue mein daalo
 exports.verifyReceptionistPayment = async (req, res) => {
   try {
-    const crypto = require("crypto");
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid appointment" });
 
-    const sign = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(sign)
-      .digest("hex");
+    const appointment = await Appointment.findOne({ _id: req.params.id, status: "pending", paymentStatus: "unpaid" });
+    if (!appointment) return res.status(404).json({ message: "Pending appointment not found (maybe already paid or cancelled)" });
 
-    if (expectedSign !== razorpay_signature) {
-      return res.status(400).json({ message: "Invalid payment signature" });
+    const doctor = await User.findById(appointment.doctor).select("fees");
+    const fees = appointment.amountPaid ?? doctor?.fees ?? 0;
+
+    try {
+      await verifyPayment({
+        orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature, expectedRupees: fees,
+      });
+    } catch (e) {
+      if (e.refundable) {
+        const r = await issueRefund({ paymentId: razorpay_payment_id, reason: "other", note: e.message, patient: appointment.patient, doctor: appointment.doctor });
+        return res.status(400).json({ message: `${e.message}. ${r.ok ? "The payment will be refunded." : `Contact admin (Payment ID: ${razorpay_payment_id}).`}` });
+      }
+      return res.status(e.status || 500).json({ message: e.message });
     }
 
-    const appointment = await Appointment.findById(req.params.id);
-    if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+    const refundAndCancel = async (msg) => {
+      const r = await issueRefund({
+        paymentId: razorpay_payment_id, reason: "slot_unavailable", note: msg,
+        patient: appointment.patient, doctor: appointment.doctor, appointment: appointment._id, originalAmount: fees,
+      });
+      appointment.status = "cancelled";
+      appointment.cancelReason = msg;
+      appointment.paymentStatus = r.ok ? "refunded" : "refund_pending";
+      appointment.razorpayOrderId = razorpay_order_id;
+      appointment.razorpayPaymentId = razorpay_payment_id;
+      if (r.ok) appointment.razorpayRefundId = r.refundId;
+      await appointment.save();
+      return res.status(409).json({ message: `${msg} ${r.ok ? "The payment will be refunded." : `Contact admin (Payment ID: ${razorpay_payment_id}).`}` });
+    };
 
-    const startOfDay = new Date(appointment.date);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(appointment.date);
-    endOfDay.setHours(23, 59, 59, 999);
+    // Payment ke beech queue bhar gayi / leave lag gayi?
+    const qd = appointment.queueDate;
+    if (!qd) return refundAndCancel("This booking is no longer valid.");
+    if ((await Q.countFor(appointment.doctor, qd)) >= DAILY_MAX) return refundAndCancel("Doctor got fully booked meanwhile.");
+    if (await leaveOn(appointment.doctor, qd)) return refundAndCancel("Doctor is on leave on this date.");
 
-    const confirmedCount = await Appointment.countDocuments({
-      doctor: appointment.doctor,
-      date: { $gte: startOfDay, $lte: endOfDay },
-      status: "confirmed",
-    });
+    const seq = await Q.nextSeq(appointment.doctor, qd);
+    const updated = await Appointment.findOneAndUpdate(
+      { _id: appointment._id, status: "pending", paymentStatus: "unpaid" },
+      {
+        $set: {
+          status: "confirmed", paymentStatus: "paid", seq, timeSlot: `Token #${seq}`,
+          razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id,
+        },
+      },
+      { new: true }
+    );
+    if (!updated) return res.status(409).json({ message: "This appointment was already processed" });
 
-    appointment.status = confirmedCount < 30 ? "confirmed" : "waiting";
-    appointment.paymentStatus = "paid";
-    appointment.razorpayOrderId = razorpay_order_id;
-    appointment.razorpayPaymentId = razorpay_payment_id;
-    await appointment.save();
-
-    res.json(appointment);
+    notifyBooking(updated);
+    Q.notifyUpcoming(updated.doctor, qd);
+    res.json(updated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Payment verification failed. Contact admin if money was deducted." });
   }
 };
 

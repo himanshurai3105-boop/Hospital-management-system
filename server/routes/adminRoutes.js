@@ -28,6 +28,7 @@ router.use(protect, authorize("admin"));
 
 router.get("/dashboard", getDashboardStats);
 router.get("/analytics", getAnalytics);
+router.get("/revenue", require("../controllers/revenueController").getRevenue);
 router.get("/doctors", getAllDoctorsAdmin);
 router.post("/doctors", addDoctor);
 router.put("/doctors/:id", editDoctor);

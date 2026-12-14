@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Medicine = require("../models/Medicine");
 const MedicineOrder = require("../models/MedicineOrder");
 
@@ -58,45 +59,63 @@ exports.deleteMedicine = async (req, res) => {
 // @route POST /api/medicines/order
 // @desc  Patient - place an order
 exports.placeOrder = async (req, res) => {
+  const taken = []; // jitna stock ghataya, galti par wapas
   try {
     const { items } = req.body; // [{ medicineId, quantity }]
 
-    if (!items || items.length === 0) {
-      return res.status(400).json({ message: "Order must have at least one item" });
+    if (!Array.isArray(items) || items.length === 0 || items.length > 30) {
+      return res.status(400).json({ message: "Order must have 1 to 30 items" });
+    }
+
+    // Pehle sab check karo (galat quantity se stock badh jaata tha / total minus ho jaata tha)
+    const seen = new Set();
+    for (const item of items) {
+      const qty = Number(item?.quantity);
+      if (!mongoose.isValidObjectId(item?.medicineId)) return res.status(400).json({ message: "Invalid medicine" });
+      if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+        return res.status(400).json({ message: "Quantity must be a whole number between 1 and 100" });
+      }
+      if (seen.has(String(item.medicineId))) return res.status(400).json({ message: "Same medicine added twice" });
+      seen.add(String(item.medicineId));
     }
 
     let totalAmount = 0;
     const orderItems = [];
 
     for (const item of items) {
-      const medicine = await Medicine.findById(item.medicineId);
+      const qty = Number(item.quantity);
+      // Ek hi query mein check + ghatana, taaki do log ek saath aakhri stock na le lein
+      const medicine = await Medicine.findOneAndUpdate(
+        { _id: item.medicineId, stock: { $gte: qty } },
+        { $inc: { stock: -qty } },
+        { new: true }
+      );
       if (!medicine) {
-        return res.status(404).json({ message: `Medicine not found` });
+        const exists = await Medicine.findById(item.medicineId).select("name");
+        throw Object.assign(new Error(exists ? `Insufficient stock for ${exists.name}` : "Medicine not found"), {
+          status: exists ? 400 : 404,
+        });
       }
-      if (medicine.stock < item.quantity) {
-        return res.status(400).json({ message: `Insufficient stock for ${medicine.name}` });
-      }
+      taken.push({ id: medicine._id, qty });
 
-      totalAmount += medicine.price * item.quantity;
-      orderItems.push({
-        medicine: medicine._id,
-        quantity: item.quantity,
-        priceAtOrder: medicine.price,
-      });
-
-      medicine.stock -= item.quantity;
-      await medicine.save();
+      totalAmount += medicine.price * qty;
+      orderItems.push({ medicine: medicine._id, quantity: qty, priceAtOrder: medicine.price });
     }
 
     const order = await MedicineOrder.create({
       patient: req.user._id,
       items: orderItems,
-      totalAmount,
+      totalAmount: Math.round(totalAmount * 100) / 100,
     });
 
     res.status(201).json(order);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    for (const t of taken) {
+      await Medicine.updateOne({ _id: t.id }, { $inc: { stock: t.qty } }).catch(() => {});
+    }
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Could not place the order" });
   }
 };
 
@@ -132,11 +151,23 @@ exports.getAllOrders = async (req, res) => {
 exports.updateOrderStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!["pending", "confirmed", "delivered", "cancelled"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status" });
+    }
     const order = await MedicineOrder.findById(req.params.id);
     if (!order) return res.status(404).json({ message: "Order not found" });
+    if (order.status === "cancelled") return res.status(400).json({ message: "This order is already cancelled" });
 
+    const wasCancelled = status === "cancelled";
     order.status = status;
     await order.save();
+
+    // Cancel par dawai wapas stock mein
+    if (wasCancelled) {
+      for (const it of order.items) {
+        await Medicine.updateOne({ _id: it.medicine }, { $inc: { stock: it.quantity } });
+      }
+    }
     res.json(order);
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -70,12 +70,16 @@ const AppointmentHistory = () => {
                     <td>{appt.doctor?.specialization || "N/A"}</td>
                     <td>{new Date(appt.date).toLocaleDateString()}</td>
                     <td>{appt.timeSlot}</td>
-                    <td>₹{appt.doctor?.fees || 0}</td>
+                    <td>₹{appt.amountPaid ?? appt.doctor?.fees ?? 0}</td>
                     <td>
                       <span className={`badge bg-${statusColors[appt.status]} text-capitalize`}>
                         {appt.status}
                       </span>
-                      {["waiting", "confirmed"].includes(appt.status) && (
+                      {appt.status === "confirmed" && appt.bookingType === "queue" && appt.queueDate ? (
+                        <Link to="/patient/my-queue" className="btn btn-sm btn-link p-0 ms-2">
+                          Live Queue
+                        </Link>
+                      ) : ["waiting", "confirmed"].includes(appt.status) && appt.bookingType !== "scheduled" && (
                         <button
                           className="btn btn-sm btn-link p-0 ms-2"
                           onClick={() => setQueueAppointmentId(appt._id)}

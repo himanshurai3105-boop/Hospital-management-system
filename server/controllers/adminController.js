@@ -81,7 +81,7 @@ exports.addDoctor = async (req, res) => {
   try {
     const { name, email, password, phone, specialization, experience, fees, availableDays, availableTime, shiftType } = req.body;
 
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: String(email || "").trim().toLowerCase() });
     if (userExists) {
       return res.status(400).json({ message: "User with this email already exists" });
     }
@@ -191,6 +191,15 @@ exports.toggleDoctorStatus = async (req, res) => {
 
 exports.deleteDoctor = async (req, res) => {
   try {
+    // Aane wali paid bookings wale doctor ko delete karne se patients ki booking toot jaati hai
+    const active = await Appointment.countDocuments({
+      doctor: req.params.id, status: { $in: ["pending", "waiting", "confirmed"] },
+    });
+    if (active > 0) {
+      return res.status(400).json({
+        message: `This doctor has ${active} active appointment(s). Deactivate the doctor instead, or wait until they are completed or cancelled.`,
+      });
+    }
     const doctor = await User.findOneAndDelete({ _id: req.params.id, role: "doctor" });
     if (!doctor) {
       return res.status(404).json({ message: "Doctor not found" });
@@ -266,7 +275,7 @@ exports.getPatientFullRecord = async (req, res) => {
 
     const totalFeesPaid = appointments
       .filter((a) => a.paymentStatus === "paid")
-      .reduce((sum, a) => sum + (a.doctor?.fees || 0), 0);
+      .reduce((sum, a) => sum + (a.amountPaid ?? a.doctor?.fees ?? 0), 0);
 
     res.json({ patient, appointments, reports, roomBookings, checkups, nextAppointment, nextCheckup, totalFeesPaid });
   } catch (error) {
@@ -279,7 +288,7 @@ exports.getPatientFullRecord = async (req, res) => {
 exports.addReceptionist = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
-    const exists = await User.findOne({ email });
+    const exists = await User.findOne({ email: String(email || "").trim().toLowerCase() });
     if (exists) return res.status(400).json({ message: "User with this email already exists" });
 
     const receptionist = await User.create({ name, email, password, phone, role: "receptionist" });
@@ -331,7 +340,7 @@ exports.deleteReceptionist = async (req, res) => {
 exports.addStaff = async (req, res) => {
   try {
     const { name, email, password, phone, staffType, baseSalary, labSpecialization } = req.body;
-    const exists = await User.findOne({ email });
+    const exists = await User.findOne({ email: String(email || "").trim().toLowerCase() });
     if (exists) return res.status(400).json({ message: "User with this email already exists" });
 
     const isLab = staffType === "lab_technician";

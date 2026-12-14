@@ -48,80 +48,110 @@ exports.getMyAppointments = async (req, res) => {
 
 // @route GET /api/appointments/doctor/today
 // @desc  Doctor views today's appointments
+//        Queue doctor: abhi wali queue (night shift mein raat 12 ke baad bhi pichli date ki queue),
+//        token number ke order mein. Scheduled doctor: aaj ke slots, time ke order mein.
 exports.getTodayAppointments = async (req, res) => {
   try {
-    if (req.user.role !== "doctor") {
-      return res.status(403).json({ message: "Only doctors can access this" });
+    const S = require("../utils/slotTime");
+    const Q = require("../utils/queueShift");
+
+    const today = S.getTodayStr();
+    const { start, end } = S.dayRange(today);
+    let filter = { doctor: req.user._id, date: { $gte: start, $lt: end } };
+
+    if (req.user.bookingType === "queue") {
+      const settings = await Q.loadSettings();
+      const qd = Q.queueDateFor(settings, req.user);
+      filter = {
+        doctor: req.user._id,
+        $or: [
+          { bookingType: "queue", queueDate: qd },
+          { queueDate: { $exists: false }, date: { $gte: start, $lt: end } }, // purane records
+        ],
+      };
     }
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
-
-    const appointments = await Appointment.find({
-      doctor: req.user._id,
-      date: { $gte: startOfDay, $lte: endOfDay },
-    })
+    const appointments = await Appointment.find(filter)
       .populate("patient", "name email phone age gender")
-      .sort({ timeSlot: 1 });
+      .lean();
+
+    // Queue: carried-over pehle, phir token. Scheduled: slot ke time se. ("Token #10" string sort mein #2 se pehle aata tha)
+    const key = (a) =>
+      a.seq != null
+        ? `${a.priorityDate || ""}|${String(a.seq).padStart(6, "0")}`
+        : `|${String(S.parseStartMinutes(a.timeSlot) ?? 9999).padStart(6, "0")}`;
+    appointments.sort((a, b) => key(a).localeCompare(key(b)));
 
     res.json(appointments);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Could not load appointments" });
   }
 };
 
 // @route PUT /api/appointments/:id/status
-// @desc  Doctor updates appointment status
-// @route PUT /api/appointments/:id/status
+// @desc  Doctor: confirmed appointment ko completed ya cancelled karta hai.
+//        Doctor cancel kare to online payment ka poora refund.
 exports.updateAppointmentStatus = async (req, res) => {
   try {
-    if (req.user.role !== "doctor") {
-      return res.status(403).json({ message: "Only doctors can update status" });
-    }
-
     const { status } = req.body;
-    const validStatuses = ["pending", "waiting", "confirmed", "completed", "cancelled"];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ message: "Invalid status value" });
+    if (!["completed", "cancelled"].includes(status)) {
+      return res.status(400).json({ message: "Status can only be changed to completed or cancelled" });
     }
 
-    const appointment = await Appointment.findOne({
-      _id: req.params.id,
-      doctor: req.user._id,
-    });
-
+    const appointment = await Appointment.findOne({ _id: req.params.id, doctor: req.user._id });
     if (!appointment) {
       return res.status(404).json({ message: "Appointment not found" });
     }
-
-    const wasConfirmed = appointment.status === "confirmed";
-    appointment.status = status;
-    await appointment.save();
-
-    // If a confirmed appointment just finished (completed/cancelled), promote the next waiting one
-    if (wasConfirmed && ["completed", "cancelled"].includes(status)) {
-      const startOfDay = new Date(appointment.date);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(appointment.date);
-      endOfDay.setHours(23, 59, 59, 999);
-
-      const nextWaiting = await Appointment.findOne({
-        doctor: appointment.doctor,
-        date: { $gte: startOfDay, $lte: endOfDay },
-        status: "waiting",
-      }).sort({ createdAt: 1 });
-
-      if (nextWaiting) {
-        nextWaiting.status = "confirmed";
-        await nextWaiting.save();
-      }
+    if (appointment.status !== "confirmed") {
+      return res.status(400).json({ message: `This appointment is already ${appointment.status}` });
     }
 
-    res.json(appointment);
+    appointment.status = status;
+    let note = "";
+
+    if (status === "cancelled") {
+      appointment.cancelReason = "Cancelled by doctor";
+      if (appointment.paymentStatus === "paid" && appointment.paymentMethod === "online" && appointment.razorpayPaymentId) {
+        const { issueRefund } = require("../utils/refunds");
+        const r = await issueRefund({
+          paymentId: appointment.razorpayPaymentId,
+          reason: "other",
+          note: "Cancelled by doctor",
+          patient: appointment.patient,
+          doctor: appointment.doctor,
+          appointment: appointment._id,
+          originalAmount: appointment.amountPaid,
+        });
+        appointment.paymentStatus = r.ok ? "refunded" : "refund_pending";
+        if (r.ok) {
+          appointment.razorpayRefundId = r.refundId;
+          if (r.record?.amount != null) appointment.refundAmount = r.record.amount;
+        }
+        note = r.ok ? " Full refund issued to the patient." : " Refund failed, admin can retry it from Refunds.";
+      } else if (appointment.paymentStatus === "paid" && appointment.paymentMethod === "cash") {
+        note = " This was a cash payment, please ask reception to return the fee.";
+      }
+    }
+    await appointment.save();
+
+    const { notifyCancelled } = require("../utils/notify");
+    if (status === "cancelled") {
+      notifyCancelled(
+        appointment,
+        appointment.paymentStatus === "refunded" ? "A full refund has been initiated." :
+          appointment.paymentStatus === "refund_pending" ? "Your refund is being processed." : ""
+      );
+    }
+    // Queue aage badhi: agle patients ko "baari aane wali hai" message
+    if (appointment.bookingType === "queue" && appointment.queueDate) {
+      require("./queueBookingController").notifyUpcoming(appointment.doctor, appointment.queueDate);
+    }
+
+    res.json({ ...appointment.toObject(), message: `Appointment ${status}.${note}` });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error(error);
+    res.status(500).json({ message: "Could not update status" });
   }
 };
 
@@ -152,6 +182,9 @@ exports.getQueueStatus = async (req, res) => {
       "doctor",
       "name avgConsultationTime"
     );
+    if (!appointment || !appointment.doctor) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
 
     if (!["confirmed", "waiting"].includes(appointment.status)) {
   return res.json({

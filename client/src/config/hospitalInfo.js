@@ -11,4 +11,47 @@ export const HOSPITAL = {
     ["Night OPD", "10:00 PM – 6:00 AM"],
   ],
   social: { facebook: "", twitter: "", linkedin: "", instagram: "", youtube: "" },
+
+  // ---- About Us page ke liye (khaali chhodoge to wo hissa nahi dikhega) ----
+  area: "Noida",                 // header mein naam ke neeche, jaise "Noida"
+  established: "",               // jaise "2012"
+  beds: "",                      // jaise "120"
+  accreditations: [],            // jaise ["NABH accredited", "ISO 9001:2015"]
+  // ---- About page ka content (apne hospital ke hisaab se badal sakte ho) ----
+  // Pehli line badi dikhti hai, baaki paragraph normal
+  about: [
+    "CityCare Hospital is a multi-speciality hospital in Noida Sector 15, caring for families from across Noida and the neighbouring sectors.",
+    "Under one roof we bring together experienced doctors in general medicine and the major specialities, emergency care in every shift, intensive care, operation theatres, a diagnostic laboratory, an in-house pharmacy and rooms for patients who need to stay. Most of what a family needs, from a fever to a planned surgery, can be handled here without running between places.",
+    "What patients notice first is how little time they spend waiting. Our OPD runs on a live token system: you book online, watch your place in the queue on your phone and come in when your turn is close. Specialists can be booked for a fixed date and time up to 15 days ahead, and every report, lab result and prescription stays in your account after the visit.",
+  ],
+  mission:
+    "To give every patient timely, honest and affordable care, and to treat their time and trust with the same respect as their health.",
+  vision:
+    "To be the hospital families in Noida turn to first, known for good medicine, clear communication and care that does not keep people waiting.",
+  // About page ki badi photo. Apne hospital ki photo client/public/photos/ mein rakh ke "/photos/building.jpg" likho
+  aboutImage: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&q=75",
+  // ---- Home page ki photo gallery ----
+  // Nayi photo jodni ho to bas ek line aur likho. Apni photo client/public/photos/ folder mein rakho
+  // aur url mein "/photos/naam.jpg" likho. Pehli photo sabse badi dikhti hai.
+  gallery: [
+    { url: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1400&q=75", caption: "Reception and OPD waiting area" },
+    { url: "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=1000&q=75", caption: "Intensive care unit" },
+    { url: "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=1000&q=75", caption: "Operation theatre" },
+    { url: "https://images.unsplash.com/photo-1516574187841-cb9cc2ca948b?w=1000&q=75", caption: "Patient rooms" },
+    { url: "https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?w=1000&q=75", caption: "In-house pharmacy" },
+    { url: "https://images.unsplash.com/photo-1666214280391-8ff5bd3c0bf0?w=1000&q=75", caption: "Diagnostic and radiology centre" },
+    { url: "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=1000&q=75", caption: "Wards and nursing care" },
+  ],
+
+  // Facilities: [icon, naam, ek line]. Icons: ambulance monitor surgery flask pill bed phoneApp clock heart shield
+  facilities: [
+    ["ambulance", "Emergency care", "Emergency doctors on every shift and a direct line to the duty team."],
+    ["monitor", "Intensive care", "Monitored ICU beds for patients who need close, continuous attention."],
+    ["surgery", "Operation theatres", "Planned and emergency surgery, with care after the operation."],
+    ["flask", "Diagnostic laboratory", "Blood tests and investigations, with results online in your account."],
+    ["pill", "In-house pharmacy", "Collect the medicines on your prescription before you leave."],
+    ["bed", "Rooms and wards", "General, private and ICU beds, allotted by your doctor and our bed desk."],
+    ["clock", "Live OPD queue", "Book a token and wait at home instead of in the waiting hall."],
+    ["phoneApp", "Digital records", "Reports and QR-verified prescriptions on your phone, any time."],
+  ],
 };

@@ -77,9 +77,30 @@ exports.allotBed = async (req, res) => {
     if (!request) return res.status(404).json({ message: "Request not found" });
     if (request.status !== "pending") return res.status(400).json({ message: "Request already handled" });
 
-    const bed = await Bed.findById(bedId);
-    if (!bed) return res.status(404).json({ message: "Bed not found" });
-    if (bed.status !== "available") return res.status(400).json({ message: "This bed is not available" });
+    if (!require("mongoose").isValidObjectId(bedId)) return res.status(400).json({ message: "Select a bed" });
+    const from = new Date(fromDate);
+    const to = new Date(toDate);
+    if (isNaN(from) || isNaN(to) || to < from) {
+      return res.status(400).json({ message: "Enter valid dates (To date cannot be before From date)" });
+    }
+
+    // Request aur bed dono ko ek saath "claim" karo, taaki do coordinator ek hi bed na de dein
+    const claimed = await RoomRequest.findOneAndUpdate(
+      { _id: request._id, status: "pending" },
+      { $set: { status: "allotted" } },
+      { new: true }
+    );
+    if (!claimed) return res.status(400).json({ message: "Request already handled" });
+
+    const bed = await Bed.findOneAndUpdate(
+      { _id: bedId, status: "available" },
+      { $set: { status: "occupied", currentPatient: request.patient } },
+      { new: true }
+    );
+    if (!bed) {
+      await RoomRequest.updateOne({ _id: request._id }, { $set: { status: "pending" } });
+      return res.status(400).json({ message: "This bed is not available" });
+    }
 
     const booking = await RoomBooking.create({
       patient: request.patient,
@@ -87,20 +108,15 @@ exports.allotBed = async (req, res) => {
       allottedBy: req.user._id,
       room: bed.room,
       bed: bed._id,
-      fromDate,
-      toDate,
+      fromDate: from,
+      toDate: to,
       status: "confirmed",
     });
 
-    bed.status = "occupied";
-    bed.currentPatient = request.patient;
-    await bed.save();
+    claimed.booking = booking._id;
+    await claimed.save();
 
-    request.status = "allotted";
-    request.booking = booking._id;
-    await request.save();
-
-    res.json({ message: "Bed allotted successfully", request, booking });
+    res.json({ message: "Bed allotted successfully", request: claimed, booking });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -115,6 +131,7 @@ exports.rejectRequest = async (req, res) => {
     const { reason } = req.body;
     const request = await RoomRequest.findById(req.params.id);
     if (!request) return res.status(404).json({ message: "Request not found" });
+    if (request.status !== "pending") return res.status(400).json({ message: "Request already handled" });
 
     request.status = "rejected";
     request.rejectReason = reason;

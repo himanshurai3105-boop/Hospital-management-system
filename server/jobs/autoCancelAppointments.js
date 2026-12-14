@@ -2,6 +2,7 @@ const cron = require("node-cron");
 const Appointment = require("../models/Appointment");
 const S = require("../utils/slotTime");
 const { issueRefund } = require("../utils/refunds");
+const { notifyCancelled } = require("../utils/notify");
 
 const MAX_CARRY_DAYS = 3; // queue booking itne din se zyada carry nahi hogi
 
@@ -27,6 +28,10 @@ const cancelAndRefund = async (appt, reason, refundReason) => {
     }
   }
   await appt.save();
+  notifyCancelled(
+    appt,
+    `${reason}. ${appt.paymentStatus === "refunded" ? "A full refund has been initiated." : appt.paymentStatus === "refund_pending" ? "Your refund is being processed." : ""}`
+  );
 };
 
 const autoCancelUnattendedAppointments = async () => {
@@ -56,7 +61,13 @@ const autoCancelUnattendedAppointments = async () => {
       await cancelAndRefund(appt, `Not seen within ${MAX_CARRY_DAYS} days, cancelled with full refund`, "stale_booking");
     }
 
-    const total = overdue.length + stale.length;
+    // 3. Reception par online payment shuru hua par pura nahi hua (2 ghante se purana)
+    const abandoned = await Appointment.updateMany(
+      { status: "pending", paymentStatus: "unpaid", createdAt: { $lt: new Date(Date.now() - 2 * 60 * 60 * 1000) } },
+      { $set: { status: "cancelled", cancelReason: "Online payment not completed" } }
+    );
+
+    const total = overdue.length + stale.length + (abandoned.modifiedCount || 0);
     if (total > 0) console.log(`🔄 Auto-cancelled ${total} unattended appointment(s).`);
   } catch (error) {
     console.error("Error in autoCancelUnattendedAppointments job:", error.message);

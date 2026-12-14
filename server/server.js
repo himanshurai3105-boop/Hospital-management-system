@@ -11,8 +11,11 @@ const mongoSanitize = require("express-mongo-sanitize");
 const connectDB = require("./config/db");
 const { startAutoCancelJob } = require("./jobs/autoCancelAppointments");
 const { startQueueRollover } = require("./jobs/queueRollover");
+const { startFollowUpReminders } = require("./jobs/followUpReminders");
 
 connectDB();
+// DB judte hi doctors ke naam se faltu "Dr." hatao (ek baar ka kaam, baar-baar chalne se nuksaan nahi)
+require("mongoose").connection.once("open", () => require("./utils/doctorNames").cleanDoctorNames());
 
 const app = express();
 
@@ -41,13 +44,16 @@ app.use(
   cors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true); // Postman / server-to-server
+      // Local development: Vite kabhi 5173, kabhi 5174 par chalta hai, localhost ka koi bhi port chalega
+      if (!isProd && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return cb(null, true);
       return cb(null, allowedOrigins.includes(origin));
     },
     credentials: true,
   })
 );
 
-app.use(express.json({ limit: "10kb" }));
+// 10kb bahut kam tha: lambi report (diagnosis + dawai + lab tests) ya FAQ import fail ho jaate the
+app.use(express.json({ limit: "200kb" }));
 
 // NoSQL injection: Express 5 mein req.query read-only hai, to body aur params hi sanitize
 app.use((req, res, next) => {
@@ -106,7 +112,15 @@ app.use("/api/leaves", require("./routes/leaveRoutes"));
 app.use("/api", (req, res) => res.status(404).json({ message: "Route not found" }));
 
 // Global error handler (stack trace client ko kabhi nahi jaata)
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // Galat JSON ya bahut bada data: ye client ki galti hai, 500 nahi
+  if (err.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid request data" });
+  if (err.type === "entity.too.large") return res.status(413).json({ message: "The data you sent is too large" });
+  // Photo upload (multer) ki galti, jaise 3MB se badi file
+  if (err.name === "MulterError") {
+    return res.status(400).json({ message: err.code === "LIMIT_FILE_SIZE" ? "Image must be under 3 MB" : "Upload failed" });
+  }
   console.error(err.stack);
   res.status(500).json({ message: "Something went wrong. Please try again later." });
 });
@@ -118,4 +132,5 @@ app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   startAutoCancelJob();
   startQueueRollover();
+  startFollowUpReminders();
 });

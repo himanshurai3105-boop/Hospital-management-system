@@ -37,9 +37,12 @@ const TodayAppointments = () => {
   }, []);
 
   const handleStatusChange = async (id, status) => {
+    if (status === "cancelled" && !window.confirm("Cancel this appointment? An online payment will be fully refunded to the patient.")) {
+      return;
+    }
     try {
-      await api.put(`/appointments/${id}/status`, { status });
-      toast.success("Status updated");
+      const res = await api.put(`/appointments/${id}/status`, { status });
+      toast.success(res.data?.message || "Status updated");
       fetchAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update status");
@@ -125,7 +128,7 @@ const TodayAppointments = () => {
                         className="form-select form-select-sm"
                         value={appt.status}
                         onChange={(e) => handleStatusChange(appt._id, e.target.value)}
-                        disabled={appt.status === "pending" || appt.status === "waiting"}
+                        disabled={appt.status !== "confirmed"}
                       >
                         <option value="pending" disabled>Pending</option>
                         <option value="waiting" disabled>Waiting</option>

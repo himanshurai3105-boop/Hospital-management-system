@@ -126,6 +126,7 @@ const ReceptionistDashboard = () => {
       <nav className="navbar navbar-expand-lg navbar-dark bg-primary px-3">
         <span className="navbar-brand">🏥 Hospital MS — Reception Desk</span>
         <div className="ms-auto">
+          <a className="btn btn-outline-light btn-sm me-2" href="/queue-display" target="_blank" rel="noreferrer">📺 Queue TV</a>
           <button className="btn btn-light btn-sm" onClick={logout}>Logout</button>
         </div>
       </nav>

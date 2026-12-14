@@ -6,10 +6,13 @@ const RoomBooking = require("../models/RoomBooking");
 // @desc  Public/patient - view all rooms with their beds
 exports.getAllRooms = async (req, res) => {
   try {
+    // Bed par kaun patient hai ye sirf admin / staff dekhe (ye route public hai)
+    const canSeePatients = ["admin", "staff"].includes(req.user?.role);
     const rooms = await Room.find();
     const roomsWithBeds = await Promise.all(
       rooms.map(async (room) => {
-        const beds = await Bed.find({ room: room._id }).populate("currentPatient", "name");
+        const q = Bed.find({ room: room._id });
+        const beds = canSeePatients ? await q.populate("currentPatient", "name") : await q.select("-currentPatient");
         const availableBeds = beds.filter((b) => b.status === "available").length;
         return { ...room.toObject(), beds, availableBeds };
       })
@@ -31,12 +34,18 @@ exports.addRoom = async (req, res) => {
       return res.status(400).json({ message: "Room number already exists" });
     }
 
-    const room = await Room.create({ roomNumber, roomType, pricePerDay, totalBeds, description });
+    const beds_n = Number(totalBeds);
+    if (!Number.isInteger(beds_n) || beds_n < 1 || beds_n > 10) {
+      return res.status(400).json({ message: "A room can have 1 to 10 beds" });
+    }
+    if (!(Number(pricePerDay) >= 0)) return res.status(400).json({ message: "Enter a valid price per day" });
+
+    const room = await Room.create({ roomNumber, roomType, pricePerDay, totalBeds: beds_n, description });
 
     // Auto-generate beds: 101-A, 101-B, 101-C ...
     const bedLetters = "ABCDEFGHIJ";
     const beds = [];
-    for (let i = 0; i < totalBeds; i++) {
+    for (let i = 0; i < beds_n; i++) {
       beds.push({ room: room._id, bedNumber: `${roomNumber}-${bedLetters[i]}` });
     }
     await Bed.create(beds);
@@ -70,6 +79,9 @@ exports.editRoom = async (req, res) => {
 // @desc  Admin - delete a room (and its beds)
 exports.deleteRoom = async (req, res) => {
   try {
+    if (await Bed.exists({ room: req.params.id, status: "occupied" })) {
+      return res.status(400).json({ message: "Some beds in this room are occupied. Discharge the patients first." });
+    }
     const room = await Room.findByIdAndDelete(req.params.id);
     if (!room) return res.status(404).json({ message: "Room not found" });
     await Bed.deleteMany({ room: room._id });
@@ -120,6 +132,10 @@ exports.bookRoom = async (req, res) => {
 // @desc  Admin - discharge a patient from a bed (frees it up)
 exports.dischargeBed = async (req, res) => {
   try {
+    // Staff mein sirf bed coordinator (pharmacist / lab wale nahi)
+    if (req.user.role === "staff" && req.user.staffType !== "bed_coordinator") {
+      return res.status(403).json({ message: "Only the bed coordinator can discharge a bed" });
+    }
     const bed = await Bed.findById(req.params.bedId);
     if (!bed) return res.status(404).json({ message: "Bed not found" });
 

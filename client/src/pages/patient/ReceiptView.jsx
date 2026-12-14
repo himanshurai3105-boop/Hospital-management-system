@@ -37,11 +37,11 @@ const ReceiptView = () => {
           setReceiptData({
             invoiceNumber: `INV-APT-${appt._id.slice(-6).toUpperCase()}`,
             date: appt.createdAt,
-            amount: appt.doctor?.fees || 0,
+            amount: appt.amountPaid ?? appt.doctor?.fees ?? 0,
             patientName: appt.patient?.name || "Patient",
             patientEmail: appt.patient?.email || "",
             items: [
-              { description: `Consultation — Dr. ${appt.doctor?.name} (${appt.doctor?.specialization})`, amount: appt.doctor?.fees || 0 },
+              { description: `Consultation — Dr. ${appt.doctor?.name} (${appt.doctor?.specialization})`, amount: appt.amountPaid ?? appt.doctor?.fees ?? 0 },
             ],
           });
         } else if (type === "room") {

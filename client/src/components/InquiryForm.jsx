@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 
 const empty = { name: "", email: "", phone: "", subject: "", message: "", website: "" };
 
-const InquiryForm = ({ source = "contact", title = "Have Any Question?", subtitle = "Fill the form below and we will get back to you as soon as possible." }) => {
+const InquiryForm = ({ source = "contact", title = "Ask us a question", subtitle = "All fields are required. We reply by phone or email." }) => {
   const { user } = useAuth();
   const [f, setF] = useState(empty);
   const [sending, setSending] = useState(false);
@@ -48,55 +48,55 @@ const InquiryForm = ({ source = "contact", title = "Have Any Question?", subtitl
 
   if (doneRef) {
     return (
-      <div className="card shadow-sm p-4 text-center">
-        <div style={{ fontSize: "3rem" }} className="floating-3d-icon">✅</div>
-        <h4 className="mt-2">Message sent</h4>
-        <p className="text-muted mb-1">Thank you. Our team will contact you soon.</p>
-        {doneRef !== "-" && <p className="mb-3">Your reference: <strong>{doneRef}</strong></p>}
-        {user && <p className="small text-muted">You can see our reply under Help → My Queries.</p>}
-        <button className="btn btn-primary" onClick={() => setDoneRef(null)}>Send another message</button>
+      <div className="pub-form pub-form--done">
+        <span className="pub-form__done-icon" aria-hidden="true">✓</span>
+        <h3>Message sent</h3>
+        <p>Thank you. Our team will contact you on the phone number or email you gave.</p>
+        {doneRef !== "-" && <p className="pub-form__ref">Reference number: <strong>{doneRef}</strong></p>}
+        {user && <p className="small">You can see our reply under Help, My queries.</p>}
+        <button type="button" className="pub-btn pub-btn--ghost" onClick={() => setDoneRef(null)}>Send another message</button>
       </div>
     );
   }
 
   return (
-    <div className="card shadow-sm p-4">
-      <h4 className="text-center mb-1">{title}</h4>
-      <p className="text-center text-muted mb-4">{subtitle}</p>
-
-      <div className="alert alert-warning small py-2">
-        This form is not for emergencies. In a medical emergency call <strong>112</strong> or go to the nearest emergency desk.
-      </div>
+    <div className="pub-form">
+      <h3>{title}</h3>
+      {subtitle && <p className="pub-form__sub">{subtitle}</p>}
 
       <form onSubmit={submit} noValidate>
         {/* Honeypot: insaan ko dikhta nahi, bot bhar deta hai */}
         <input className="hp" name="website" tabIndex={-1} autoComplete="off" value={f.website} onChange={change} aria-hidden="true" />
 
-        <div className="mb-3">
-          <label className="form-label">Name*</label>
-          <input name="name" className="form-control" placeholder="Full name" autoComplete="name" maxLength={100} value={f.name} onChange={change} required />
-        </div>
-        <div className="row g-3 mb-3">
-          <div className="col-md-6">
-            <label className="form-label">Email*</label>
-            <input type="email" name="email" className="form-control" placeholder="Email address" autoComplete="email" maxLength={120} value={f.email} onChange={change} required />
+        <div className="row g-3">
+          <div className="col-12">
+            <label className="form-label" htmlFor={`${source}-name`}>Full name</label>
+            <input id={`${source}-name`} name="name" className="form-control" autoComplete="name" maxLength={100} value={f.name} onChange={change} required />
           </div>
           <div className="col-md-6">
-            <label className="form-label">Phone*</label>
-            <input type="tel" name="phone" className="form-control" inputMode="numeric" placeholder="10-digit mobile number" autoComplete="tel-national" value={f.phone} onChange={change} required />
+            <label className="form-label" htmlFor={`${source}-email`}>Email</label>
+            <input id={`${source}-email`} type="email" name="email" className="form-control" placeholder="you@example.com" autoComplete="email" maxLength={120} value={f.email} onChange={change} required />
+          </div>
+          <div className="col-md-6">
+            <label className="form-label" htmlFor={`${source}-phone`}>Mobile number</label>
+            <input id={`${source}-phone`} type="tel" name="phone" className="form-control" inputMode="numeric" placeholder="10 digits" autoComplete="tel-national" value={f.phone} onChange={change} required />
+          </div>
+          <div className="col-12">
+            <label className="form-label" htmlFor={`${source}-subject`}>Subject</label>
+            <input id={`${source}-subject`} name="subject" className="form-control" placeholder="For example: question about my bill" maxLength={150} value={f.subject} onChange={change} required />
+          </div>
+          <div className="col-12">
+            <label className="form-label" htmlFor={`${source}-message`}>Message</label>
+            <textarea id={`${source}-message`} name="message" className="form-control" rows={5} maxLength={2000} value={f.message} onChange={change} required />
+            <div className="form-text text-end">{f.message.length}/2000</div>
           </div>
         </div>
-        <div className="mb-3">
-          <label className="form-label">Subject*</label>
-          <input name="subject" className="form-control" placeholder="Subject" maxLength={150} value={f.subject} onChange={change} required />
-        </div>
-        <div className="mb-3">
-          <label className="form-label">Message*</label>
-          <textarea name="message" className="form-control" rows={5} placeholder="Message…" maxLength={2000} value={f.message} onChange={change} required />
-          <div className="form-text text-end">{f.message.length}/2000</div>
-        </div>
-        <button type="submit" className="btn btn-primary w-100 py-2" disabled={sending}>
-          {sending ? "Sending..." : "Submit"}
+
+        <p className="pub-form__note">
+          This form is not for emergencies. In a medical emergency call <strong>112</strong> or go to the nearest emergency desk.
+        </p>
+        <button type="submit" className="pub-btn pub-btn--primary w-100 justify-content-center" disabled={sending}>
+          {sending ? "Sending…" : "Send message"}
         </button>
       </form>
     </div>

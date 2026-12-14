@@ -19,10 +19,13 @@ exports.getAllDoctors = async (req, res) => {
       const { getCurrentShiftPeriod } = require("../utils/scheduleHelper");
       const settings = await ShiftSettings.getSettings();
       const currentPeriod = getCurrentShiftPeriod(settings);
-      filter.shiftType = { $in: [currentPeriod, "emergency"] };
+      // Shift filter sirf daily (queue) doctors par. Special (calendar) doctors aane wale dino ke
+      // slots dete hain, unhe raat ko bhi dikhna chahiye
+      filter.$or = [{ bookingType: "scheduled" }, { shiftType: { $in: [currentPeriod, "emergency"] } }];
     }
 
-    const doctors = await User.find(filter).select("-password").lean();
+    // Public list: doctor ka email/phone/salary kabhi bahar nahi
+    const doctors = await User.find(filter).select("name specialization experience fees shiftType bookingType avgConsultationTime profilePhoto availableDays availableTime dailyCapacity").lean();
 
     const ratings = await Feedback.aggregate([
       { $group: { _id: "$doctor", avgRating: { $avg: "$rating" }, totalReviews: { $sum: 1 } } },
@@ -137,7 +140,7 @@ exports.getPatientProfile = async (req, res) => {
 
     const totalFeesPaid = appointments
       .filter((a) => a.paymentStatus === "paid")
-      .reduce((sum, a) => sum + (a.doctor?.fees || 0), 0);
+      .reduce((sum, a) => sum + (a.amountPaid ?? a.doctor?.fees ?? 0), 0);
 
     res.json({ patient, appointments, reports, roomBookings, checkups, nextAppointment, nextCheckup, totalFeesPaid });
   } catch (error) {
@@ -148,7 +151,7 @@ exports.getPatientProfile = async (req, res) => {
 // @desc  Get single doctor by id
 exports.getDoctorById = async (req, res) => {
   try {
-    const doctor = await User.findOne({ _id: req.params.id, role: "doctor" }).select("-password");
+    const doctor = await User.findOne({ _id: req.params.id, role: "doctor", isActive: { $ne: false } }).select("name specialization experience fees shiftType bookingType avgConsultationTime profilePhoto availableDays availableTime dailyCapacity");
     if (!doctor) {
       return res.status(404).json({ message: "Doctor not found" });
     }
@@ -166,15 +169,8 @@ exports.updateDoctorProfile = async (req, res) => {
       return res.status(403).json({ message: "Only doctors can update this profile" });
     }
 
-    const allowedFields = [
-      "name",
-      "phone",
-      "specialization",
-      "experience",
-      "fees",
-      "availableDays",
-      "availableTime",
-    ];
+    // fees aur specialization sirf admin badal sakta hai
+    const allowedFields = ["name", "phone", "experience", "availableDays", "availableTime"];
 
     const updates = {};
     allowedFields.forEach((field) => {

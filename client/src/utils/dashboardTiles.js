@@ -1,4 +1,6 @@
 export const ADMIN_TILES = [
+  { to: "/admin/revenue", icon: "📈", title: "Revenue", text: "Collections, refunds, top doctors" },
+  { to: "/queue-display", icon: "📺", title: "Queue TV Screen", text: "Live tokens for the waiting area" },
   { to: "/admin/doctors", icon: "👨‍⚕️", title: "Doctors", text: "Add, edit and manage doctors" },
   { to: "/admin/doctor-insights", icon: "📊", title: "Doctor Insights", text: "Queue stats and patient history" },
   { to: "/admin/patients", icon: "🧑‍🤝‍🧑", title: "Patients", text: "Records and full history" },

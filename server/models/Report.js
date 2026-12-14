@@ -37,6 +37,9 @@ const reportSchema = new mongoose.Schema(
       },
     ],
     editedAt: { type: Date },
+    // Prescription PDF ke QR ka code (chemist /verify/<code> par asli hai ya nahi dekh sakta)
+    verifyCode: { type: String },
+    followUpReminded: { type: Boolean, default: false },
     // select: false, to patient ki list mein ye bhari history nahi jaati
     revisions: { type: [revisionSchema], select: false },
   },
@@ -46,6 +49,8 @@ const reportSchema = new mongoose.Schema(
 );
 
 reportSchema.index({ appointment: 1 });
+reportSchema.index({ verifyCode: 1 }, { unique: true, sparse: true });
+reportSchema.index({ followUpDate: 1, followUpReminded: 1 });
 reportSchema.index({ patient: 1, createdAt: -1 });
 reportSchema.index({ doctor: 1, createdAt: -1 });
 

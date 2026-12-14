@@ -1,112 +1,114 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { HOSPITAL } from "../config/hospitalInfo";
+import { tiltHandlers } from "../utils/tilt";
 
-const images = [
-  {
-    url: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=600&q=80",
-    caption: "Modern Reception Area",
-  },
-  {
-    url: "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=600&q=80",
-    caption: "State-of-the-art ICU",
-  },
-  {
-    url: "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=600&q=80",
-    caption: "Advanced Operation Theatre",
-  },
-  {
-    url: "https://images.unsplash.com/photo-1516574187841-cb9cc2ca948b?w=600&q=80",
-    caption: "Comfortable Patient Rooms",
-  },
-  {
-    url: "https://images.unsplash.com/photo-1666214280391-8ff5bd3c0bf0?w=600&q=80",
-    caption: "Diagnostic & Radiology Center",
-  },
-  {
-    url: "https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?w=600&q=80",
-    caption: "24/7 Pharmacy",
-  },
-];
+// Photos config/hospitalInfo.js ke "gallery" se aati hain (wahin nayi photo jodo)
+
+const tilt = tiltHandlers(10);
+
+// ---------- Pop-up (lightbox) ----------
+const Lightbox = ({ images, index, onClose, onMove }) => {
+  const closeRef = useRef(null);
+  const touch = useRef(null);
+  const img = images[index];
+
+  useEffect(() => {
+    const prevFocus = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden"; // peeche ka page scroll na ho
+    closeRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") onMove(1);
+      if (e.key === "ArrowLeft") onMove(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus?.();
+    };
+  }, [onClose, onMove]);
+
+  // Phone par swipe se agli / pichli photo
+  const onTouchStart = (e) => (touch.current = e.touches[0].clientX);
+  const onTouchEnd = (e) => {
+    if (touch.current == null) return;
+    const dx = e.changedTouches[0].clientX - touch.current;
+    if (Math.abs(dx) > 50) onMove(dx < 0 ? 1 : -1);
+    touch.current = null;
+  };
+
+  return createPortal(
+    <div
+      className="pub-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={img.caption}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
+      <button ref={closeRef} type="button" className="pub-lightbox__close" onClick={onClose} aria-label="Close photo">
+        ✕
+      </button>
+      {images.length > 1 && (
+        <>
+          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--prev" onClick={() => onMove(-1)} aria-label="Previous photo">‹</button>
+          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--next" onClick={() => onMove(1)} aria-label="Next photo">›</button>
+        </>
+      )}
+      <figure className="pub-lightbox__figure" key={index}>
+        <img src={img.url} alt={img.caption} />
+        <figcaption>
+          <span>{img.caption}</span>
+          <span className="pub-lightbox__count">{index + 1} / {images.length}</span>
+        </figcaption>
+      </figure>
+    </div>,
+    document.body
+  );
+};
 
 const Gallery = () => {
-  const [lightboxImg, setLightboxImg] = useState(null);
+  const [broken, setBroken] = useState({});
+  const images = (HOSPITAL.gallery || []).filter((g) => g.url && !broken[g.url]);
+  const [open, setOpen] = useState(null);
 
-  const handleTilt = (e) => {
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const rotateX = ((y - rect.height / 2) / rect.height) * -12;
-    const rotateY = ((x - rect.width / 2) / rect.width) * 12;
-    card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.05)`;
-    card.style.boxShadow = "0 25px 45px rgba(0,0,0,0.35)";
-  };
+  const close = useCallback(() => setOpen(null), []);
+  const move = useCallback((d) => setOpen((i) => (i == null ? i : (i + d + images.length) % images.length)), [images.length]);
 
-  const resetTilt = (e) => {
-    e.currentTarget.style.transform = "perspective(800px) rotateX(0) rotateY(0) scale(1)";
-    e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.15)";
-  };
+  if (!images.length) return null;
 
   return (
-    <section className="container py-5">
-      <div className="text-center mb-5">
-        <span className="text-primary fw-semibold text-uppercase" style={{ letterSpacing: "1px" }}>
-          Take a Look Inside
-        </span>
-        <h2 className="fw-bold mt-2">Our Facility</h2>
-        <p className="text-muted">A glimpse of our world-class infrastructure</p>
-      </div>
-
-      <div className="row g-4">
-        {images.map((img, idx) => (
-          <div className="col-md-4 col-6" key={idx}>
-            <div
-              className="position-relative overflow-hidden rounded-3"
-              style={{
-                cursor: "pointer",
-                height: "220px",
-                transition: "transform 0.3s ease, box-shadow 0.3s ease",
-                transformStyle: "preserve-3d",
-                boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-              }}
-              onClick={() => setLightboxImg(img)}
-              onMouseMove={handleTilt}
-              onMouseLeave={resetTilt}
-            >
+    <>
+      <div className={`pub-mosaic pub-mosaic--${Math.min(images.length, 7)}`}>
+        {images.map((img, i) => (
+          <button
+            type="button"
+            key={img.url}
+            className="pub-photo"
+            onClick={() => setOpen(i)}
+            {...tilt}
+            aria-label={`Open photo: ${img.caption}`}
+          >
+            <span className="pub-photo__inner">
               <img
                 src={img.url}
-                alt={img.caption}
-                className="w-100 h-100"
-                style={{ objectFit: "cover", pointerEvents: "none" }}
+                alt=""
+                loading="lazy"
+                onError={() => setBroken((b) => ({ ...b, [img.url]: true }))}
               />
-              <div
-                className="position-absolute bottom-0 start-0 w-100 text-white p-2"
-                style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.75))", fontSize: "0.85rem" }}
-              >
-                {img.caption}
-              </div>
-            </div>
-          </div>
+              <span className="pub-photo__glare" aria-hidden="true" />
+              <span className="pub-photo__caption">{img.caption}</span>
+              <span className="pub-photo__zoom" aria-hidden="true">⤢</span>
+            </span>
+          </button>
         ))}
       </div>
-
-      {lightboxImg && (
-        <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
-          style={{ background: "rgba(0,0,0,0.85)", zIndex: 1050 }}
-          onClick={() => setLightboxImg(null)}
-        >
-          <div className="text-center">
-            <img
-              src={lightboxImg.url}
-              alt={lightboxImg.caption}
-              style={{ maxWidth: "90vw", maxHeight: "80vh", borderRadius: "10px" }}
-            />
-            <p className="text-white mt-3">{lightboxImg.caption}</p>
-            <button className="btn btn-light btn-sm">Close</button>
-          </div>
-        </div>
-      )}
-    </section>
+      {open != null && images[open] && <Lightbox images={images} index={open} onClose={close} onMove={move} />}
+    </>
   );
 };
 

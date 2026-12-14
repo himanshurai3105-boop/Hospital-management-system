@@ -28,7 +28,7 @@ const MENUS = {
     {
       label: "Rooms",
       children: [
-        { label: "Book Room", to: "/patient/book-room" },
+        { label: "Rooms & Beds", to: "/patient/book-room" },
         { label: "My Rooms", to: "/patient/my-rooms" },
       ],
     },
@@ -110,8 +110,10 @@ const MENUS = {
     {
       label: "Finance & Settings",
       children: [
+        { label: "Revenue", to: "/admin/revenue" },
         { label: "Payroll", to: "/admin/payroll" },
         { label: "Refunds", to: "/admin/refunds" },
+        { label: "Queue TV Screen", to: "/queue-display" },
         { label: "Shift Settings", to: "/admin/shift-settings" },
       ],
     },

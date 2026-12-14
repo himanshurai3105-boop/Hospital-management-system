@@ -2,129 +2,115 @@ import { Link } from "react-router-dom";
 import PublicNavbar from "../components/PublicNavbar";
 import SiteFooter from "../components/SiteFooter";
 import InquiryForm from "../components/InquiryForm";
-import Tilt from "../components/Tilt";
+import VisitUs from "../components/public/VisitUs";
+import Icon from "../components/public/Icon";
 import { HOSPITAL } from "../config/hospitalInfo";
+import { telHref, fmtPhone, waLink } from "../utils/publicLinks";
 
 const SOCIAL_LABELS = { facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", instagram: "Instagram", youtube: "YouTube" };
+const emergencyHours = HOSPITAL.hours.find(([label]) => /emergency/i.test(label))?.[1];
 
-const InfoCard = ({ icon, title, value, href }) => {
-  const body = (
-    <>
-      <span className="contact-card__icon">{icon}</span>
-      <h6>{title}</h6>
-      <div className="contact-card__value">{value}</div>
-    </>
-  );
-  return (
-    <Tilt max={8}>
-      {href ? (
-        <a className="contact-card" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-          {body}
-        </a>
-      ) : (
-        <div className="contact-card">{body}</div>
-      )}
-    </Tilt>
-  );
-};
+// Baat karne ke tareeke: har ek ka kaam alag, isliye alag button
+const METHODS = [
+  HOSPITAL.phone && {
+    key: "call", icon: "phone", title: "Call the hospital", value: fmtPhone(HOSPITAL.phone),
+    text: "Appointments, reports and general questions.", href: telHref(HOSPITAL.phone), action: "Call now",
+  },
+  HOSPITAL.whatsapp && {
+    key: "wa", icon: "chat", title: "WhatsApp", value: fmtPhone(HOSPITAL.whatsapp),
+    text: "Send a message, we reply during OPD hours.", href: waLink(HOSPITAL.whatsapp), action: "Open chat", external: true,
+  },
+  HOSPITAL.email && {
+    key: "mail", icon: "mail", title: "Email", value: HOSPITAL.email,
+    text: "For documents, bills and anything that is not urgent.", href: `mailto:${HOSPITAL.email}`, action: "Write an email",
+  },
+].filter(Boolean);
 
 const ContactPage = () => {
-  const socials = Object.entries(HOSPITAL.social).filter(([, url]) => url);
-
-  const cards = [
-    HOSPITAL.phone && { key: "phone", icon: "📞", title: "Phone", value: HOSPITAL.phone, href: `tel:${HOSPITAL.phone.replace(/\s/g, "")}` },
-    HOSPITAL.whatsapp && { key: "wa", icon: "💬", title: "WhatsApp", value: `+${HOSPITAL.whatsapp}`, href: `https://wa.me/${HOSPITAL.whatsapp.replace(/\D/g, "")}` },
-    HOSPITAL.email && { key: "mail", icon: "✉️", title: "Email", value: HOSPITAL.email, href: `mailto:${HOSPITAL.email}` },
-  ].filter(Boolean);
+  const socials = Object.entries(HOSPITAL.social || {}).filter(([, url]) => url);
 
   return (
-    <>
+    <div className="pub">
       <PublicNavbar />
 
-      <header className="page-head">
+      <header className="pub-pagehead">
         <div className="container">
-          <div className="crumbs small"><Link to="/">Home</Link> / Contact Us</div>
-          <h1>Contact Us</h1>
-          <p>We are here to help. Call, message or send us a note and we will get back to you.</p>
+          <div className="pub-crumbs"><Link to="/">Home</Link> / Contact us</div>
+          <h1>We're here to help.</h1>
+          <p>Call, message or write to us. For a doctor's visit, the quickest way is to book online.</p>
         </div>
       </header>
 
-      <div className="container py-4 py-md-5">
-        <div className="row g-4">
-          <div className="col-lg-6">
-            <h3 className="mb-3">Contact Information</h3>
-
-            <div className="row g-3 mb-3">
-              {cards.map((c) => (
-                <div className="col-6" key={c.key}>
-                  <InfoCard {...c} />
-                </div>
+      <main>
+        {/* ---------- Baat karne ke tareeke ---------- */}
+        <section className="pub-section pb-0">
+          <div className="container">
+            <div className="pub-contact-grid">
+              {METHODS.map((m) => (
+                <a key={m.key} className="pub-contact" href={m.href} {...(m.external ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  <span className="pub-contact__icon"><Icon name={m.icon} size={24} /></span>
+                  <h2>{m.title}</h2>
+                  <b className={`pub-contact__value${m.key === "mail" ? " pub-contact__value--sm" : ""}`}>{m.value}</b>
+                  <p>{m.text}</p>
+                  <span className="pub-contact__action">{m.action} <Icon name="arrowRight" size={16} /></span>
+                </a>
               ))}
-              {socials.length > 0 && (
-                <div className="col-6">
-                  <Tilt max={8}>
-                    <div className="contact-card">
-                      <span className="contact-card__icon">🌐</span>
-                      <h6>Follow us</h6>
-                      <div className="d-flex flex-wrap justify-content-center gap-1">
-                        {socials.map(([k, url]) => (
-                          <a key={k} className="social-pill" href={url} target="_blank" rel="noreferrer">
-                            {SOCIAL_LABELS[k] || k}
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  </Tilt>
-                </div>
+              {HOSPITAL.phone && (
+                <a className="pub-contact pub-contact--emergency" href={telHref(HOSPITAL.phone)}>
+                  <span className="pub-contact__icon"><Icon name="ambulance" size={24} /></span>
+                  <h2>Medical emergency</h2>
+                  <b className="pub-contact__value">Call 112 or {fmtPhone(HOSPITAL.phone)}</b>
+                  <p>{emergencyHours ? `Emergency OPD: ${emergencyHours}. ` : ""}Do not use the form below for emergencies.</p>
+                  <span className="pub-contact__action">Call emergency <Icon name="arrowRight" size={16} /></span>
+                </a>
               )}
             </div>
+          </div>
+        </section>
 
-            {cards.length === 0 && socials.length === 0 && (
-              <div className="alert alert-info small">
-                Hospital ki contact details abhi set nahi hain. <code>client/src/config/hospitalInfo.js</code> mein bharo.
-              </div>
-            )}
-
-            {HOSPITAL.address && (
-              <div className="card shadow-sm p-3 mb-3">
-                <h6 className="mb-1">📍 Address</h6>
-                <p className="mb-0 text-muted" style={{ whiteSpace: "pre-line" }}>{HOSPITAL.address}</p>
-              </div>
-            )}
-
-            <div className="card shadow-sm p-3 mb-3">
-              <h6 className="mb-2">🕒 Timings</h6>
-              {HOSPITAL.hours.map(([label, time]) => (
-                <div key={label} className="d-flex justify-content-between gap-3 small py-1 border-bottom">
-                  <span className="fw-semibold">{label}</span>
-                  <span className="text-muted text-end">{time}</span>
+        {/* ---------- Message form ---------- */}
+        <section className="pub-section">
+          <div className="container">
+            <div className="row g-4 g-lg-5">
+              <div className="col-lg-5">
+                <div className="pub-contact-intro">
+                  <h2>Send us a message</h2>
+                  <p>
+                    Ask about doctors, timings, bills, reports or anything else. Your message reaches our front desk team,
+                    and they reply on the phone number or email you give.
+                  </p>
+                  <ul className="pub-checks">
+                    <li><Icon name="clock" size={18} /><span>To see a doctor, <Link to="/patient/book-appointment?type=daily">book a token online</Link> instead of waiting for a reply.</span></li>
+                    <li><Icon name="shield" size={18} /><span>Logged in? You can follow our reply under Help, My queries.</span></li>
+                    <li><Icon name="file" size={18} /><span>Quick answers about booking, refunds and reports are in the <Link to="/faq">FAQ</Link>.</span></li>
+                  </ul>
+                  {socials.length > 0 && (
+                    <div className="pub-socials">
+                      <span>Follow us</span>
+                      {socials.map(([k, url]) => (
+                        <a key={k} href={url} target="_blank" rel="noreferrer">{SOCIAL_LABELS[k] || k}</a>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-
-            {HOSPITAL.mapEmbedUrl && (
-              <div className="card shadow-sm overflow-hidden" style={{ minHeight: "260px" }}>
-                <iframe
-                  title="Hospital location"
-                  src={HOSPITAL.mapEmbedUrl}
-                  width="100%"
-                  height="260"
-                  style={{ border: 0 }}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
               </div>
-            )}
+              <div className="col-lg-7">
+                <InquiryForm source="contact" title="Your message" subtitle="All fields are required." />
+              </div>
+            </div>
           </div>
+        </section>
 
-          <div className="col-lg-6">
-            <InquiryForm source="contact" />
+        {/* ---------- Timings + map ---------- */}
+        <section className="pub-section pt-0">
+          <div className="container">
+            <VisitUs />
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
 
       <SiteFooter />
-    </>
+    </div>
   );
 };
 

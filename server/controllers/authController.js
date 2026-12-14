@@ -107,7 +107,7 @@ exports.updateMe = async (req, res) => {
     if (b.name !== undefined) {
       const n = clean(b.name, 100);
       if (!n) return res.status(400).json({ message: "Name cannot be empty" });
-      updates.name = n;
+      updates.name = req.user.role === "doctor" ? require("../utils/doctorNames").stripDr(n) || n : n;
     }
     if (b.phone !== undefined) updates.phone = clean(b.phone, 20) || "";
     if (b.address !== undefined) updates.address = clean(b.address, 300) || "";
@@ -157,8 +157,10 @@ exports.changePassword = async (req, res) => {
     if (!isStr(currentPassword) || !isStr(newPassword)) {
       return res.status(400).json({ message: "Current and new password are required" });
     }
-    if (newPassword.length < 8 || newPassword.length > MAX_PASSWORD) {
-      return res.status(400).json({ message: `New password must be 8 to ${MAX_PASSWORD} characters` });
+    if (!strongPassword(newPassword)) {
+      return res.status(400).json({
+        message: "New password must be 8 to 72 characters with an uppercase letter, a lowercase letter, a number and a special character",
+      });
     }
 
     const user = await User.findById(req.user._id);
@@ -170,9 +172,11 @@ exports.changePassword = async (req, res) => {
     }
 
     user.password = newPassword;
+    user.passwordChangedAt = new Date(Date.now() - 1000); // baaki devices ke purane login band
     await user.save();
 
-    res.json({ message: "Password updated successfully" });
+    // Is device ke liye naya token, taaki user yahan logged in rahe
+    res.json({ message: "Password updated successfully", token: generateToken(user._id) });
   } catch (error) {
     handleError(res, error, "Could not change password");
   }

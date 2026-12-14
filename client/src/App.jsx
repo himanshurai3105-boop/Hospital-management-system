@@ -1,92 +1,112 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
-import Signup from "./pages/Signup";
-import PatientDashboard from "./pages/patient/PatientDashboard";
-import BookAppointment from "./pages/patient/BookAppointment";
-import AppointmentHistory from "./pages/patient/AppointmentHistory";
-import TodayAppointments from "./pages/doctor/TodayAppointments";
-import AdminDashboard from "./pages/admin/AdminDashboard";
+const Signup = lazy(() => import("./pages/Signup"));
+const PatientDashboard = lazy(() => import("./pages/patient/PatientDashboard"));
+const BookAppointment = lazy(() => import("./pages/patient/BookAppointment"));
+const AppointmentHistory = lazy(() => import("./pages/patient/AppointmentHistory"));
+const TodayAppointments = lazy(() => import("./pages/doctor/TodayAppointments"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 
-import ManageDoctors from "./pages/admin/ManageDoctors";
-import ManagePatients from "./pages/admin/ManagePatients";
-import ManageAppointments from "./pages/admin/ManageAppointments";
+const ManageDoctors = lazy(() => import("./pages/admin/ManageDoctors"));
+const ManagePatients = lazy(() => import("./pages/admin/ManagePatients"));
+const ManageAppointments = lazy(() => import("./pages/admin/ManageAppointments"));
 import Home from "./pages/Home";
 
-import BookRoom from "./pages/patient/BookRoom";
-import MyRoomBookings from "./pages/patient/MyRoomBookings";
-import ManageRooms from "./pages/admin/ManageRooms";
+const BookRoom = lazy(() => import("./pages/patient/BookRoom"));
+const MyRoomBookings = lazy(() => import("./pages/patient/MyRoomBookings"));
+const ManageRooms = lazy(() => import("./pages/admin/ManageRooms"));
 
-import AddReport from "./pages/doctor/AddReport";
-import MyReportsGiven from "./pages/doctor/MyReportsGiven";
-import MyReports from "./pages/patient/MyReports";
+const AddReport = lazy(() => import("./pages/doctor/AddReport"));
+const MyReportsGiven = lazy(() => import("./pages/doctor/MyReportsGiven"));
+const MyReports = lazy(() => import("./pages/patient/MyReports"));
 
-import ManageMedicines from "./pages/admin/ManageMedicines";
-import MyPatients from "./pages/doctor/MyPatients";
-import PatientProfile from "./pages/doctor/PatientProfile";
+const ManageMedicines = lazy(() => import("./pages/admin/ManageMedicines"));
+const MyPatients = lazy(() => import("./pages/doctor/MyPatients"));
+const PatientProfile = lazy(() => import("./pages/doctor/PatientProfile"));
 
-import ManageEquipment from "./pages/admin/ManageEquipment";
-import ScheduleCheckup from "./pages/doctor/ScheduleCheckup";
-import DoctorMyCheckups from "./pages/doctor/MyCheckups";
-import PatientMyCheckups from "./pages/patient/MyCheckups";
+const ManageEquipment = lazy(() => import("./pages/admin/ManageEquipment"));
+const ScheduleCheckup = lazy(() => import("./pages/doctor/ScheduleCheckup"));
+const DoctorMyCheckups = lazy(() => import("./pages/doctor/MyCheckups"));
+const PatientMyCheckups = lazy(() => import("./pages/patient/MyCheckups"));
 
-import GiveFeedback from "./pages/patient/GiveFeedback";
-import MyFeedback from "./pages/patient/MyFeedback";
+const GiveFeedback = lazy(() => import("./pages/patient/GiveFeedback"));
+const MyFeedback = lazy(() => import("./pages/patient/MyFeedback"));
 
-import Profile from "./pages/Profile";
-import ReceiptView from "./pages/patient/ReceiptView";
-import Payroll from "./pages/admin/Payroll";
-import MySalary from "./pages/doctor/MySalary";
+const Profile = lazy(() => import("./pages/Profile"));
+const ReceiptView = lazy(() => import("./pages/patient/ReceiptView"));
+const Payroll = lazy(() => import("./pages/admin/Payroll"));
+const MySalary = lazy(() => import("./pages/doctor/MySalary"));
 
-import ShiftSettings from "./pages/admin/ShiftSettings";
-import MyShift from "./pages/doctor/MyShift";
+const ShiftSettings = lazy(() => import("./pages/admin/ShiftSettings"));
+const MyShift = lazy(() => import("./pages/doctor/MyShift"));
 
-import PatientFullRecord from "./pages/admin/PatientFullRecord";
-import ManageReceptionists from "./pages/admin/ManageReceptionists";
-import ReceptionistDashboard from "./pages/receptionist/ReceptionistDashboard";
+const PatientFullRecord = lazy(() => import("./pages/admin/PatientFullRecord"));
+const ManageReceptionists = lazy(() => import("./pages/admin/ManageReceptionists"));
+const ReceptionistDashboard = lazy(() => import("./pages/receptionist/ReceptionistDashboard"));
 
-import ManageStaff from "./pages/admin/ManageStaff";
-import StaffDashboard from "./pages/staff/StaffDashboard";
+const ManageStaff = lazy(() => import("./pages/admin/ManageStaff"));
+const StaffDashboard = lazy(() => import("./pages/staff/StaffDashboard"));
 
-import RequestRoom from "./pages/doctor/RequestRoom";
-import MyRoomRequests from "./pages/doctor/MyRoomRequests";
-import BedCoordinatorDashboard from "./pages/staff/BedCoordinatorDashboard";
+const RequestRoom = lazy(() => import("./pages/doctor/RequestRoom"));
+const MyRoomRequests = lazy(() => import("./pages/doctor/MyRoomRequests"));
+const BedCoordinatorDashboard = lazy(() => import("./pages/staff/BedCoordinatorDashboard"));
 
-import PharmacyDashboard from "./pages/staff/PharmacyDashboard";
-import MedicineHistory from "./pages/patient/MedicineHistory";
+const PharmacyDashboard = lazy(() => import("./pages/staff/PharmacyDashboard"));
+const MedicineHistory = lazy(() => import("./pages/patient/MedicineHistory"));
 
-import DoctorInsights from "./pages/admin/DoctorInsights";
-import PatientHistory from "./pages/doctor/PatientHistory";
-import MyQueue from "./pages/patient/MyQueue";
+const DoctorInsights = lazy(() => import("./pages/admin/DoctorInsights"));
+const PatientHistory = lazy(() => import("./pages/doctor/PatientHistory"));
+const MyQueue = lazy(() => import("./pages/patient/MyQueue"));
 
-import EditReport from "./pages/doctor/EditReport";
-import LabTests from "./pages/admin/LabTests";
+const EditReport = lazy(() => import("./pages/doctor/EditReport"));
+const LabTests = lazy(() => import("./pages/admin/LabTests"));
 
-import LabDashboard from "./pages/staff/LabDashboard";
+const LabDashboard = lazy(() => import("./pages/staff/LabDashboard"));
 
-import FaqPage from "./pages/FaqPage";
-import ContactPage from "./pages/ContactPage";
-import MyQueries from "./pages/MyQueries";
-import QueriesInbox from "./pages/admin/QueriesInbox";
-import FaqManager from "./pages/admin/FaqManager";
+const FaqPage = lazy(() => import("./pages/FaqPage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const MyQueries = lazy(() => import("./pages/MyQueries"));
+const QueriesInbox = lazy(() => import("./pages/admin/QueriesInbox"));
+const FaqManager = lazy(() => import("./pages/admin/FaqManager"));
 
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import MyLeave from "./pages/MyLeave";
-import LeaveManager from "./pages/admin/LeaveManager";
-import Refunds from "./pages/admin/Refunds";
-import MyRefunds from "./pages/patient/MyRefunds";
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const MyLeave = lazy(() => import("./pages/MyLeave"));
+const LeaveManager = lazy(() => import("./pages/admin/LeaveManager"));
+const Refunds = lazy(() => import("./pages/admin/Refunds"));
+const MyRefunds = lazy(() => import("./pages/patient/MyRefunds"));
+const VerifyPrescription = lazy(() => import("./pages/VerifyPrescription"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const DoctorsPage = lazy(() => import("./pages/DoctorsPage"));
+const SpecialitiesPage = lazy(() => import("./pages/SpecialitiesPage"));
+
+// Page ki file aate tak (sirf pehli baar, phir browser cache se)
+const PageLoader = () => (
+  <div className="d-flex justify-content-center align-items-center" style={{ minHeight: "60vh" }}>
+    <div className="spinner-border text-primary" role="status" aria-label="Loading" />
+  </div>
+);
+const Revenue = lazy(() => import("./pages/admin/Revenue"));
+const QueueDisplay = lazy(() => import("./pages/QueueDisplay"));
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/doctors" element={<DoctorsPage />} />
+          <Route path="/specialities" element={<SpecialitiesPage />} />
+          <Route path="/queue-display" element={<QueueDisplay />} />
+          <Route path="/verify/:code" element={<VerifyPrescription />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
 
@@ -491,8 +511,10 @@ function App() {
                       <Route path="/my-leave" element={<ProtectedRoute allowedRoles={["doctor", "receptionist", "staff"]}><MyLeave /></ProtectedRoute>} />
                       <Route path="/admin/leaves" element={<ProtectedRoute allowedRoles={["admin"]}><LeaveManager /></ProtectedRoute>} />
                       <Route path="/admin/refunds" element={<ProtectedRoute allowedRoles={["admin"]}><Refunds /></ProtectedRoute>} />
+                      <Route path="/admin/revenue" element={<ProtectedRoute allowedRoles={["admin"]}><Revenue /></ProtectedRoute>} />
                       <Route path="/patient/refunds" element={<ProtectedRoute allowedRoles={["patient"]}><MyRefunds /></ProtectedRoute>} />
                     </Routes>
+                    </Suspense>
                     <ToastContainer position="top-right" autoClose={2000} />
                   </BrowserRouter>
                 </AuthProvider>

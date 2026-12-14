@@ -45,12 +45,12 @@ const FaqPage = () => {
   }, [faqs, cat, term]);
 
   return (
-    <>
+    <div className="pub">
       <PublicNavbar />
 
-      <header className="page-head">
+      <header className="pub-pagehead">
         <div className="container">
-          <div className="crumbs small"><Link to="/">Home</Link> / FAQ</div>
+          <div className="pub-crumbs"><Link to="/">Home</Link> / FAQ</div>
           <h1>Frequently Asked Questions</h1>
           <p>Quick answers about booking, payments, reports and medicines. Can't find yours? Ask us on the right.</p>
         </div>
@@ -97,14 +97,14 @@ const FaqPage = () => {
 
           <div className="col-lg-5">
             <div className="side-sticky">
-              <InquiryForm source="faq" title="Have Any Question?" subtitle="Didn't find your answer? Write to us." />
+              <InquiryForm source="faq" title="Didn't find your answer?" subtitle="Write to us and our team will reply by phone or email." />
             </div>
           </div>
         </div>
       </div>
 
       <SiteFooter />
-    </>
+    </div>
   );
 };
 

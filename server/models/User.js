@@ -50,12 +50,24 @@ const userSchema = new mongoose.Schema(
     bookingType: { type: String, enum: ["scheduled", "queue"], default: "queue" },
     availableDays: [{ type: String }],
     availableTime: { type: String },
+
+    // Forgot password ke liye (pehle ye fields schema mein nahi the, isliye reset link kabhi kaam nahi karta tha)
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
+    passwordResetSentAt: { type: Date, select: false },
+    // Is time se pehle bane login token band (password badalne par purane login logout)
+    passwordChangedAt: { type: Date, select: false },
   },
   { timestamps: true }
 );
 
 // Hospital ID tabhi banao jab pehle se na ho (seed script ki ID ko na chhedo)
 userSchema.pre("save", async function () {
+  // Doctor ka naam bina "Dr." ke save karo (website khud "Dr." lagati hai)
+  if (this.role === "doctor" && this.isModified("name")) {
+    this.name = require("../utils/doctorNames").stripDr(this.name) || this.name;
+  }
+
   if (this.isNew && !this.hospitalId) {
     const prefix = ID_PREFIX[this.role] || "PAT";
 

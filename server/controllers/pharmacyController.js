@@ -4,8 +4,8 @@ const Razorpay = require("razorpay");
 const User = require("../models/User");
 const Report = require("../models/Report");
 const Medicine = require("../models/Medicine");
-const Appointment = require("../models/Appointment");
 const PharmacyDispense = require("../models/PharmacyDispense");
+const { paymentAlreadyUsed } = require("../utils/payments");
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const fail = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
@@ -262,10 +262,7 @@ exports.verifyDispensePayment = async (req, res) => {
     if (dispense.paymentStatus === "paid") throw fail(409, "This bill is already paid and finalized");
 
     // Ye payment kisi aur bill / appointment ki to nahi
-    const used =
-      (await PharmacyDispense.exists({ razorpayOrderId: razorpay_order_id })) ||
-      (await Appointment.exists({ razorpayOrderId: razorpay_order_id }));
-    if (used) throw fail(409, "This payment was already used");
+    if (await paymentAlreadyUsed(razorpay_payment_id, razorpay_order_id)) throw fail(409, "This payment was already used");
 
     // Razorpay se confirm: payment isi order ki hai aur amount isi bill ka hai
     const p = await razorpay().payments.fetch(razorpay_payment_id);

@@ -5,6 +5,11 @@ const Medicine = require("../models/Medicine");
 const LabTest = require("../models/LabTest");
 const LabOrder = require("../models/LabOrder");
 const S = require("../utils/slotTime");
+const crypto = require("crypto");
+
+// 10 akshar ka code, aise akshar jo padhne mein confuse na hon (0/O, 1/I nahi)
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newVerifyCode = () => Array.from(crypto.randomBytes(10), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 
 const MAX_MEDICINES = 20;
 const MAX_LAB_TESTS = 10;
@@ -158,6 +163,7 @@ exports.createReport = async (req, res) => {
       notes: notes ? String(notes).slice(0, 2000) : undefined,
       followUpDate: followUp,
       prescribedMedicines: medicines,
+      verifyCode: newVerifyCode(),
     });
 
     if (labTests.length) {
@@ -242,6 +248,7 @@ exports.updateReport = async (req, res) => {
         if (d.getTime() !== report.followUpDate?.getTime()) {
           if (d < S.dayRange(S.getTodayStr()).start) throw fail(400, "Follow-up date must be today or later");
           report.followUpDate = d;
+          report.followUpReminded = false; // nayi date ka reminder dobara jaaye
           changes.push("follow-up date");
         }
       }
@@ -431,12 +438,85 @@ exports.getDoctorReports = async (req, res) => {
 exports.getMyReports = async (req, res) => {
   try {
     const reports = await Report.find({ patient: req.user._id })
-      .populate("doctor", "name specialization")
+      .populate("doctor", "name specialization bookingType")
       .populate("prescribedMedicines.medicine", "name price")
       .sort({ createdAt: -1 })
       .lean();
     res.json(await attachLabOrders(reports));
   } catch (error) {
     sendError(res, error, "Could not load reports");
+  }
+};
+
+// GET /api/reports/:reportId/pdf   (patient apni, doctor apni likhi, admin koi bhi)
+exports.getReportPdf = async (req, res) => {
+  try {
+    const { reportId } = req.params;
+    if (!mongoose.isValidObjectId(reportId)) throw fail(400, "Invalid report");
+    const report = await Report.findById(reportId)
+      .populate("patient", "name hospitalId age gender")
+      .populate("doctor", "name specialization")
+      .populate("prescribedMedicines.medicine", "name");
+    const me = String(req.user._id);
+    const allowed =
+      report &&
+      (req.user.role === "admin" ||
+        (req.user.role === "patient" && String(report.patient?._id) === me) ||
+        (req.user.role === "doctor" && String(report.doctor?._id) === me));
+    if (!allowed) throw fail(404, "Report not found");
+
+    // Purani reports ka code pehli baar PDF banate waqt
+    if (!report.verifyCode) {
+      await Report.updateOne({ _id: report._id, verifyCode: { $exists: false } }, { $set: { verifyCode: newVerifyCode() } });
+      const fresh = await Report.findById(report._id).select("verifyCode").lean();
+      report.verifyCode = fresh.verifyCode;
+    }
+    const labOrders = await LabOrder.find({ report: report._id }).select("testName priority status").lean();
+    await require("../utils/rxPdf").streamRxPdf(res, report.toObject(), labOrders);
+  } catch (error) {
+    if (res.headersSent) return res.end();
+    sendError(res, error, "Could not create the prescription PDF");
+  }
+};
+
+// Naam chhupao: "Ravi Kumar" -> "R*** K****"
+const maskName = (n) =>
+  String(n || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0] + "*".repeat(Math.max(2, w.length - 1)))
+    .join(" ");
+
+// GET /api/reports/verify/:code   (PUBLIC: chemist QR scan karke check karta hai)
+// Diagnosis ya notes kabhi nahi dikhate, sirf itna ki prescription asli hai.
+exports.verifyPrescription = async (req, res) => {
+  try {
+    const code = String(req.params.code || "").toUpperCase();
+    if (!/^[A-Z0-9]{10}$/.test(code)) return res.status(404).json({ valid: false });
+    const report = await Report.findOne({ verifyCode: code })
+      .populate("patient", "name hospitalId")
+      .populate("doctor", "name specialization")
+      .populate("prescribedMedicines.medicine", "name")
+      .lean();
+    if (!report) return res.status(404).json({ valid: false });
+
+    res.json({
+      valid: true,
+      code,
+      issuedOn: report.createdAt,
+      updatedOn: report.editedAt || null,
+      doctor: { name: report.doctor?.name, specialization: report.doctor?.specialization },
+      patient: {
+        name: maskName(report.patient?.name),
+        hospitalId: report.patient?.hospitalId ? `****${String(report.patient.hospitalId).slice(-4)}` : "",
+      },
+      medicines: (report.prescribedMedicines || []).map((m) => ({
+        name: m.medicine?.name || "Medicine",
+        quantity: m.quantity,
+        dispensed: m.status === "dispensed",
+      })),
+    });
+  } catch (error) {
+    sendError(res, error, "Could not verify");
   }
 };

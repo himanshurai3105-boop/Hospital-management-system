@@ -4,6 +4,7 @@ const S = require("./slotTime");
 const { issueRefund } = require("./refunds");
 const { sendMailSafe, layout, escHtml } = require("./mailer");
 const { describe } = require("./leaveUtil");
+const { notify, fmtDate } = require("./notify");
 
 const ACTIVE = ["confirmed", "pending", "waiting"];
 const activeFilter = (doctorId, from, to) => ({
@@ -45,6 +46,15 @@ const cancelBookingsForLeave = async (doctor, from, to) => {
       }
     }
     await a.save();
+
+    // WhatsApp bhi (email neeche alag se jaata hai)
+    if (a.patient?._id) {
+      notify(a.patient._id, "appointment_cancelled", {
+        doctor: "your doctor",
+        date: fmtDate(a.date),
+        refund: `Doctor is on leave. ${a.paymentStatus === "refund_pending" ? "Your full refund is being processed." : "A full refund has been initiated."}`,
+      }, { emailFallback: false });
+    }
 
     if (a.patient?.email) {
       sendMailSafe({

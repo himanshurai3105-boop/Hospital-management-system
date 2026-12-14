@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import { toast } from "react-toastify";
@@ -247,6 +247,17 @@ const BookAppointment = () => {
       });
     });
   };
+
+  // ?doctor=<id> (follow-up link) : doctors aate hi wahi doctor chun lo, sirf ek baar
+  const wantedDoctor = searchParams.get("doctor");
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (!wantedDoctor || preselected.current || !doctors.length) return;
+    preselected.current = true;
+    const doc = doctors.find((d) => d._id === wantedDoctor);
+    if (doc) setTimeout(() => handleSelectDoctor(doc), 0);
+    else toast.info("This doctor is not taking bookings right now. Please choose another doctor.");
+  }, [wantedDoctor, doctors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dailyDoctors = doctors.filter((d) => d.bookingType !== "scheduled");
   const specialDoctors = doctors.filter((d) => d.bookingType === "scheduled");

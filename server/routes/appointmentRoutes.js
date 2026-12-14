@@ -12,6 +12,7 @@ const { protect, authorize } = require("../middleware/authMiddleware");
 
 const q = require("../controllers/queueBookingController");
 
+router.get("/queue/display", q.getDisplay); // public: hospital TV screen
 router.get("/queue/availability/:doctorId", protect, authorize("patient"), q.getAvailability);
 router.post("/queue/book-with-payment", protect, authorize("patient"), q.bookWithPayment);
 router.get("/queue/my", protect, authorize("patient"), q.getMyQueue);

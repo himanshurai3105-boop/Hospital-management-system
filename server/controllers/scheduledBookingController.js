@@ -1,8 +1,10 @@
-const crypto = require("crypto");
+const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment");
 const User = require("../models/User"); // agar doctor model ka path/naam alag hai to badal do
 const S = require("../utils/slotTime");
 const { leaveOn, leavesInRange, idsOnLeave, describe } = require("../utils/leaveUtil");
+const { signatureOk, paymentAlreadyUsed, verifyPayment } = require("../utils/payments");
+const { notifyBooking } = require("../utils/notify");
 
 const ACTIVE = { $nin: ["cancelled"] };
 
@@ -28,8 +30,8 @@ const loadBooked = async (doctorIds, fromStr, toStr) => {
 const countFree = (day) => day.filter((s) => s.available).length;
 
 const getScheduledDoctor = async (doctorId) => {
-  const doc = await User.findOne({ _id: doctorId, role: "doctor", bookingType: "scheduled" });
-  return doc;
+  if (!mongoose.isValidObjectId(doctorId)) return null;
+  return User.findOne({ _id: doctorId, role: "doctor", bookingType: "scheduled", isActive: { $ne: false } });
 };
 
 // ---------- GET /scheduled/overview/:doctorId ----------
@@ -84,8 +86,8 @@ exports.getFreeDoctors = async (req, res) => {
     if (!specialization || !S.isDateInWindow(date)) {
       return res.status(400).json({ message: "specialization and valid date required" });
     }
-    const filter = { role: "doctor", bookingType: "scheduled", specialization };
-    if (exclude) filter._id = { $ne: exclude };
+    const filter = { role: "doctor", bookingType: "scheduled", specialization: String(specialization), isActive: { $ne: false } };
+    if (mongoose.isValidObjectId(exclude)) filter._id = { $ne: exclude };
 
     const doctors = await User.find(filter)
       .select("name specialization fees experience avgRating totalReviews bookingType");
@@ -123,8 +125,9 @@ const validateBooking = async ({ patientId, doctorId, date, timeSlot }) => {
 
   // Ek patient, ek din, ek hi appointment
   const { start, end } = S.dayRange(date);
+  // "pending" = reception par online payment adhura chhoda gaya, wo block nahi karta
   const already = await Appointment.findOne({
-    patient: patientId, date: { $gte: start, $lt: end }, status: ACTIVE,
+    patient: patientId, date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
   });
   if (already) {
     return { status: 409, message: "You already have an appointment on this date. Only one appointment per day is allowed." };
@@ -163,21 +166,35 @@ exports.bookWithPayment = async (req, res) => {
     } = req.body;
 
     // 1. Payment signature verify
-    const expected = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest("hex");
-    if (expected !== razorpay_signature) {
+    if (!signatureOk(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
       return res.status(400).json({ message: "Payment verification failed" });
+    }
+    // Purani (pehle se use hui) payment dobara bheji: na booking, na refund
+    if (await paymentAlreadyUsed(razorpay_payment_id, razorpay_order_id)) {
+      return res.status(409).json({ message: "This payment was already used" });
     }
 
     // 2. Slot + one-per-day + double booking check
     const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot });
     if (v.message) {
-      const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" })
+      const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" });
       return res.status(v.status).json({
         message: `${v.message} ${refundId ? "Your payment will be refunded." : `Payment could not be auto-refunded, contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
+    }
+
+    // 2b. Razorpay se amount check (client chhota order bana ke kam paisa na de)
+    try {
+      await verifyPayment({
+        orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature,
+        expectedRupees: v.doctor.fees || 0,
+      });
+    } catch (e) {
+      if (e.refundable) {
+        const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: v.doctor._id, reason: "other", note: e.message });
+        return res.status(400).json({ message: `${e.message}. ${refundId ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}` });
+      }
+      return res.status(e.status || 500).json({ message: e.message });
     }
 
     // 3. Save (unique index race condition se bachata hai)
@@ -196,10 +213,11 @@ exports.bookWithPayment = async (req, res) => {
         razorpayPaymentId: razorpay_payment_id,
         amountPaid: v.doctor.fees || 0,
       });
+      notifyBooking(appt);
       return res.status(201).json(appt);
     } catch (e) {
       if (e.code === 11000) {
-        const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" })
+        const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" });
         return res.status(409).json({
           message: `This slot was just booked by someone else. ${refundId ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
         });

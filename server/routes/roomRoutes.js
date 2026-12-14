@@ -10,9 +10,9 @@ const {
   getAllRoomBookings,
   getDoctorRoomBookings,
 } = require("../controllers/roomController");
-const { protect, authorize } = require("../middleware/authMiddleware");
+const { protect, authorize, optionalAuth } = require("../middleware/authMiddleware");
 
-router.get("/", getAllRooms);
+router.get("/", optionalAuth, getAllRooms);
 router.post("/", protect, authorize("admin"), addRoom);
 router.put("/:id", protect, authorize("admin"), editRoom);
 router.delete("/:id", protect, authorize("admin"), deleteRoom);

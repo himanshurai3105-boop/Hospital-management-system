@@ -91,10 +91,12 @@ const Profile = () => {
     }
     setPwLoading(true);
     try {
-      await api.put("/auth/change-password", {
+      const res = await api.put("/auth/change-password", {
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword,
       });
+      // Server purane login token band kar deta hai, naya token save karo
+      if (res.data?.token) localStorage.setItem("token", res.data.token);
       toast.success("Password changed successfully!");
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {

@@ -224,6 +224,7 @@ exports.submitResult = async (req, res) => {
       { new: true }
     );
     if (!updated) throw fail(409, "Result was just submitted by someone else");
+    require("../utils/notify").notify(order.patient, "lab_report_ready", { test: order.testName });
     res.json({ message: "Result submitted" });
   } catch (error) {
     sendError(res, error, "Could not submit result");

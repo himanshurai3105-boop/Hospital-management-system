@@ -67,7 +67,7 @@ exports.resetPassword = async (req, res) => {
     user.password = req.body.password; // pre-save hook hash karega
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
-    user.passwordChangedAt = new Date();
+    user.passwordChangedAt = new Date(Date.now() - 1000); // naya login token iske baad ka hoga
     await user.save();
 
     sendMailSafe({

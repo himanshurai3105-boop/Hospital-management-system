@@ -1,5 +1,6 @@
 const { leaveOn, describe } = require("../utils/leaveUtil");
-const crypto = require("crypto");
+const { signatureOk, paymentAlreadyUsed, verifyPayment } = require("../utils/payments");
+const { notify, notifyBooking, notifyCancelled } = require("../utils/notify");
 const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
@@ -50,7 +51,8 @@ const refundPayment = async (paymentId, rupees, meta = {}) =>
   (await issueRefund({ paymentId, amount: rupees, ...meta })).refundId;
 
 const validateQueueBooking = async (patientId, doctorId) => {
-  const doctor = await User.findOne({ _id: doctorId, role: "doctor", bookingType: "queue" });
+  if (!mongoose.isValidObjectId(doctorId)) return { status: 400, message: "Invalid doctor" };
+  const doctor = await User.findOne({ _id: doctorId, role: "doctor", bookingType: "queue", isActive: { $ne: false } });
   if (!doctor) return { status: 404, message: "Doctor not found" };
 
   const settings = await Q.loadSettings();
@@ -58,14 +60,15 @@ const validateQueueBooking = async (patientId, doctorId) => {
     return { status: 400, message: "Booking is closed for this doctor's shift right now." };
   }
   const queueDate = Q.queueDateFor(settings, doctor);
-    const lv = await leaveOn(doctor._id, queueDate);
+  const lv = await leaveOn(doctor._id, queueDate);
   if (lv) return { status: 409, message: `${doctor.name} is on leave from ${describe(lv)}. Please choose another doctor.` };
   if ((await countFor(doctor._id, queueDate)) >= DAILY_MAX) {
     return { status: 409, message: `This doctor is fully booked (${DAILY_MAX}/${DAILY_MAX}).` };
   }
   const { start, end } = S.dayRange(queueDate);
+  // "pending" = reception par online payment adhura chhoda gaya, wo block nahi karta
   const already = await Appointment.findOne({
-    patient: patientId, date: { $gte: start, $lt: end }, status: { $nin: ["cancelled"] },
+    patient: patientId, date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
   });
   if (already) {
     return { status: 409, message: "You already have an appointment on this date. Only one appointment per day is allowed." };
@@ -100,11 +103,13 @@ exports.bookWithPayment = async (req, res) => {
   try {
     const { doctorId, reason, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-    const expected = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest("hex");
-    if (expected !== razorpay_signature) return res.status(400).json({ message: "Payment verification failed" });
+    if (!signatureOk(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
+      return res.status(400).json({ message: "Payment verification failed" });
+    }
+    // Purani (pehle se use hui) payment dobara bheji: na booking, na refund
+    if (await paymentAlreadyUsed(razorpay_payment_id, razorpay_order_id)) {
+      return res.status(409).json({ message: "This payment was already used" });
+    }
 
     const v = await validateQueueBooking(req.user._id, doctorId);
     if (v.message) {
@@ -112,6 +117,20 @@ exports.bookWithPayment = async (req, res) => {
       return res.status(v.status).json({
         message: `${v.message} ${rid ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
+    }
+
+    // Razorpay se amount aur "pehle use to nahi hui" check
+    try {
+      await verifyPayment({
+        orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature,
+        expectedRupees: v.doctor.fees || 0,
+      });
+    } catch (e) {
+      if (e.refundable) {
+        const rid = await refundPayment(razorpay_payment_id, undefined, { patient: req.user._id, doctor: v.doctor._id, reason: "other", note: e.message });
+        return res.status(400).json({ message: `${e.message}. ${rid ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}` });
+      }
+      return res.status(e.status || 500).json({ message: e.message });
     }
 
     const seq = await nextSeq(v.doctor._id, v.queueDate);
@@ -140,6 +159,8 @@ exports.bookWithPayment = async (req, res) => {
         message: `Doctor just got fully booked. ${rid ? "Your payment will be refunded." : `Contact support (Payment ID: ${razorpay_payment_id}).`}`,
       });
     }
+    notifyBooking(appt);
+    exports.notifyUpcoming(v.doctor._id, v.queueDate);
     res.status(201).json(appt);
   } catch (err) {
     console.error(err);
@@ -158,6 +179,7 @@ exports.getMyQueue = async (req, res) => {
 
     const out = [];
     for (const a of appts) {
+      if (!a.doctor) continue; // doctor record hata diya gaya
       const queue = await loadQueue(a.doctor._id, a.queueDate);
       const idx = queue.findIndex((q) => String(q._id) === String(a._id));
       if (idx === -1) continue;
@@ -210,6 +232,8 @@ exports.cancel = async (req, res) => {
     a.paymentStatus = refund > 0 ? (refundId ? "refunded" : "refund_pending") : a.paymentStatus;
     if (refundId) a.razorpayRefundId = refundId;
     await a.save();
+    notifyCancelled(a, refund > 0 ? `Refund of Rs.${refund} ${refundId ? "has been initiated" : "will be processed shortly"}.` : "");
+    exports.notifyUpcoming(a.doctor, a.queueDate); // queue aage badhi
 
     res.json({
       message: refundId || refund === 0
@@ -234,7 +258,7 @@ exports.getSwitchOptions = async (req, res) => {
     const settings = await Q.loadSettings();
     const paid = a.amountPaid ?? a.doctor.fees ?? 0;
     const doctors = await User.find({
-      role: "doctor", bookingType: "queue", specialization: a.doctor.specialization,
+      role: "doctor", bookingType: "queue", specialization: a.doctor.specialization, isActive: { $ne: false },
       _id: { $ne: a.doctor._id }, fees: { $lte: paid },
     }).select(DOC_FIELDS);
 
@@ -244,6 +268,7 @@ exports.getSwitchOptions = async (req, res) => {
       const qd = Q.queueDateFor(settings, d);
       if (qd !== a.queueDate) continue; // sirf usi din ki queue wale doctors
       
+      if (await leaveOn(d._id, qd)) continue; // leave wale doctor suggest na karo
       if ((await countFor(d._id, qd)) >= DAILY_MAX) continue;
       const queue = await loadQueue(d._id, qd);
       out.push({
@@ -269,8 +294,10 @@ exports.switchDoctor = async (req, res) => {
     }).populate("doctor", "specialization fees");
     if (!a) return res.status(404).json({ message: "Appointment not found" });
 
+    if (!mongoose.isValidObjectId(req.body.newDoctorId)) return res.status(400).json({ message: "Invalid doctor" });
     const nd = await User.findOne({
       _id: req.body.newDoctorId, role: "doctor", bookingType: "queue", specialization: a.doctor.specialization,
+      isActive: { $ne: false },
     });
     if (!nd || String(nd._id) === String(a.doctor._id)) return res.status(400).json({ message: "Invalid doctor" });
 
@@ -278,7 +305,7 @@ exports.switchDoctor = async (req, res) => {
     if (!Q.isOpen(settings, nd)) return res.status(400).json({ message: "This doctor is not taking bookings now" });
     const qd = Q.queueDateFor(settings, nd);
     if (qd !== a.queueDate) return res.status(400).json({ message: "Doctor can be changed only within the same day's queue" });
-        if (await leaveOn(nd._id, qd)) return res.status(400).json({ message: "This doctor is on leave" });
+    if (await leaveOn(nd._id, qd)) return res.status(400).json({ message: "This doctor is on leave" });
     const paid = a.amountPaid ?? a.doctor.fees ?? 0;
     if ((nd.fees || 0) > paid) return res.status(400).json({ message: "Selected doctor's fee is higher than what you paid" });
     if ((await countFor(nd._id, qd)) >= DAILY_MAX) return res.status(409).json({ message: "This doctor is fully booked" });
@@ -343,5 +370,74 @@ exports.getDoctorSummary = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Could not load summary" });
+  }
+};
+// Reception desk bhi isi queue system se book kare
+exports.validateQueueBooking = validateQueueBooking;
+exports.nextSeq = nextSeq;
+exports.countFor = countFor;
+
+// Queue ke pehle 3 logon ko (jinhe abhi tak nahi bataya) "aapki baari aane wali hai" message.
+// Booking, cancel aur doctor ke "completed" karne par chalta hai. Kabhi throw nahi karta.
+const NOTIFY_WITHIN = 3;
+exports.notifyUpcoming = async (doctorId, dateStr) => {
+  try {
+    if (!doctorId || !dateStr) return;
+    const queue = await loadQueue(doctorId, dateStr).limit(NOTIFY_WITHIN);
+    const doctor = await User.findById(doctorId).select("name").lean();
+    for (let i = 0; i < queue.length; i++) {
+      const a = queue[i];
+      if (a.turnNotified) continue;
+      // Atomic: do baar message na jaaye
+      const claimed = await Appointment.updateOne({ _id: a._id, turnNotified: { $ne: true } }, { $set: { turnNotified: true } });
+      if (!claimed.modifiedCount) continue;
+      notify(a.patient, "turn_soon", {
+        doctor: doctor ? `Dr. ${doctor.name}` : "your doctor",
+        slot: a.timeSlot,
+        ahead: String(i),
+      });
+    }
+  } catch (e) {
+    console.error("notifyUpcoming failed:", e.message);
+  }
+};
+
+// GET /queue/display   (PUBLIC, hospital ki TV screen ke liye)
+// Sirf doctor ka naam aur token number. Patient ka naam/phone kabhi nahi.
+let displayCache = { at: 0, data: null };
+exports.getDisplay = async (req, res) => {
+  try {
+    if (Date.now() - displayCache.at < 5000 && displayCache.data) return res.json(displayCache.data);
+
+    const settings = await Q.loadSettings();
+    const doctors = await User.find({ role: "doctor", bookingType: "queue", isActive: { $ne: false } })
+      .select("name specialization shiftType")
+      .sort({ specialization: 1, name: 1 })
+      .lean();
+
+    const rows = [];
+    for (const d of doctors) {
+      const qd = Q.queueDateFor(settings, d);
+      const [queue, completed] = await Promise.all([
+        loadQueue(d._id, qd).select("seq carriedOver").lean(),
+        Appointment.countDocuments({ doctor: d._id, bookingType: "queue", queueDate: qd, status: "completed" }),
+      ]);
+      if (!queue.length && !completed) continue; // aaj koi booking nahi: screen par mat dikhao
+      rows.push({
+        id: d._id,
+        name: d.name,
+        specialization: d.specialization || "General",
+        shiftType: Q.shiftOf(d),
+        nowServing: queue[0]?.seq ?? null,
+        next: queue.slice(1, 4).map((q) => q.seq),
+        waiting: Math.max(0, queue.length - 1),
+        completed,
+      });
+    }
+    displayCache = { at: Date.now(), data: { generatedAt: new Date().toISOString(), doctors: rows } };
+    res.json(displayCache.data);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Could not load queue display" });
   }
 };

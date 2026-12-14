@@ -27,6 +27,7 @@ const appointmentSchema = new mongoose.Schema(
     carriedOver: { type: Boolean, default: false },
     amountPaid: { type: Number },
     refundAmount: { type: Number },
+    turnNotified: { type: Boolean, default: false }, // "aapki baari aane wali hai" message gaya ya nahi
   },
   { timestamps: true }
   );

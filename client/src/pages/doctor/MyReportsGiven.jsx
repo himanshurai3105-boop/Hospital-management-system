@@ -2,6 +2,16 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 import Navbar from "../../components/Navbar";
+import { toast } from "react-toastify";
+import { openRxPdf } from "../../utils/labPdf";
+
+const downloadRx = async (id) => {
+  try {
+    await openRxPdf(id);
+  } catch {
+    toast.error("Could not open the prescription");
+  }
+};
 
 const labStatusText = { ordered: "Ordered", sample_collected: "Sample collected", completed: "Result ready", cancelled: "Cancelled" };
 const labStatusColor = { ordered: "secondary", sample_collected: "info", completed: "success", cancelled: "danger" };
@@ -66,9 +76,14 @@ const MyReportsGiven = () => {
                         <h6 className="mb-0">{r.patient?.name}</h6>
                         <small className="text-muted">{r.patient?.hospitalId}</small>
                       </div>
-                      <Link to={`/doctor/reports/${r._id}/edit`} className="btn btn-sm btn-outline-primary align-self-start">
-                        Edit
-                      </Link>
+                      <div className="d-flex gap-2 align-self-start">
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => downloadRx(r._id)}>
+                          📄 PDF
+                        </button>
+                        <Link to={`/doctor/reports/${r._id}/edit`} className="btn btn-sm btn-outline-primary">
+                          Edit
+                        </Link>
+                      </div>
                     </div>
 
                     <p className="mb-1 mt-2"><strong>Diagnosis:</strong> {r.diagnosis}</p>
