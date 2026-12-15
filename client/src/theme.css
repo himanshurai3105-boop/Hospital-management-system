@@ -126,6 +126,8 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
   transition: box-shadow 0.2s ease;
 }
 .tile:hover { color: #fff; box-shadow: 0 22px 40px rgba(15, 23, 42, 0.26); }
+.tile.tile--current, .tile.tile--current:hover { position: relative; box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(13, 110, 253, 0.55), 0 14px 30px rgba(15, 23, 42, 0.2); }
+.tile__here { position: absolute; top: 12px; right: 12px; font-size: 0.72rem; font-weight: 600; background: rgba(255, 255, 255, 0.92); color: #0b2545; border-radius: 999px; padding: 3px 10px; transform: translateZ(30px); }
 .tile__icon { font-size: 2rem; display: inline-block; transform: translateZ(40px); filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.25)); }
 .tile__title { font-weight: 600; margin: 0.6rem 0 0.1rem; transform: translateZ(25px); }
 .tile__text { margin: 0; opacity: 0.88; font-size: 0.88rem; transform: translateZ(15px); }
