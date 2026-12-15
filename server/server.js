@@ -123,6 +123,9 @@ app.use((err, req, res, next) => {
   if (err.name === "MulterError") {
     return res.status(400).json({ message: err.code === "LIMIT_FILE_SIZE" ? "Image must be under 3 MB" : "Upload failed" });
   }
+  // Galat type ki photo (hamara filter ya Cloudinary ne mana kiya)
+  if (err.status === 400 && err.message) return res.status(400).json({ message: err.message });
+  if (err.http_code === 400) return res.status(400).json({ message: "Please upload a JPG, PNG or WEBP photo" });
   console.error(err.stack);
   res.status(500).json({ message: "Something went wrong. Please try again later." });
 });
