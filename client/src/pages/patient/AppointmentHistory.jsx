@@ -4,6 +4,7 @@ import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
 import QueueModal from "../../components/QueueModal";
+import ForBadge from "../../components/ForBadge";
 
 const statusColors = {
   pending: "secondary",
@@ -66,7 +67,10 @@ const AppointmentHistory = () => {
               <tbody>
                 {appointments.map((appt) => (
                   <tr key={appt._id}>
-                    <td>{appt.doctor?.name || "N/A"}</td>
+                    <td>
+                      {appt.doctor?.name || "N/A"}
+                      <ForBadge item={appt} className="d-block mt-1" />
+                    </td>
                     <td>{appt.doctor?.specialization || "N/A"}</td>
                     <td>{new Date(appt.date).toLocaleDateString()}</td>
                     <td>{appt.timeSlot}</td>

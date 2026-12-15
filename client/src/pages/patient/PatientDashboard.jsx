@@ -5,6 +5,7 @@ import { followUpInfo, bookFollowUpLink, fmtDate } from "../../utils/followUp";
 import { useAuth } from "../../context/AuthContext";
 import Navbar from "../../components/Navbar";
 import Tilt from "../../components/Tilt";
+import { useLang } from "../../i18n/LangContext";
 
 const TILES = [
   { to: "/patient/book-appointment?type=daily", icon: "🎫", title: "Daily Booking", text: "Same-day queue with a token", color: "blue" },
@@ -15,10 +16,15 @@ const TILES = [
   { to: "/patient/medicine-history", icon: "💊", title: "Medicines", text: "What was prescribed and collected", color: "green" },
   { to: "/patient/checkups", icon: "🧪", title: "Checkups", text: "Scheduled tests and results", color: "pink" },
   { to: "/patient/book-room", icon: "🛏️", title: "Rooms", text: "Room rates and free beds", color: "red" },
+  { to: "/patient/health-records", icon: "📈", title: "Health Timeline", text: "Every visit, medicine and test in order", color: "teal" },
+  { to: "/patient/family", icon: "👨‍👩‍👧", title: "My Family", text: "Book for parents, children and others", color: "purple" },
+  { to: "/patient/refunds", icon: "💸", title: "Refunds", text: "Money returned to your account", color: "green" },
+  { to: "/contact", icon: "💬", title: "Help", text: "Call, WhatsApp or write to us", color: "orange" },
 ];
 
 const PatientDashboard = () => {
   const { user } = useAuth();
+  const { t } = useLang();
   const [followUp, setFollowUp] = useState(null);
 
   // Sabse paas wala aane wala follow-up (agle 14 din mein)
@@ -45,33 +51,40 @@ const PatientDashboard = () => {
       <Navbar />
       <div className="container mt-4 mb-5">
         <div className="hero mb-4">
-          <h2>Welcome, {user?.name}</h2>
-          <p>Book visits, follow your queue and see your reports, all in one place.</p>
+          <h2>{t("Welcome, {name}", { name: user?.name || "" })}</h2>
+          <p>{t("Book visits, follow your queue and see your reports, all in one place.")}</p>
         </div>
 
         {followUp && (
           <div className="alert alert-info d-flex align-items-center flex-wrap gap-2 shadow-sm">
             <span style={{ fontSize: "1.5rem" }}>📅</span>
             <div>
-              <strong>{followUp.info.days === 0 ? "Your follow-up is today" : followUp.info.days === 1 ? "Your follow-up is tomorrow" : `Follow-up in ${followUp.info.days} days`}</strong>
+              <strong>
+                {followUp.info.days === 0
+                  ? t("Your follow-up is today")
+                  : followUp.info.days === 1
+                    ? t("Your follow-up is tomorrow")
+                    : t("Follow-up in {n} days", { n: followUp.info.days })}
+                {followUp.r.forMember?.name && ` (${followUp.r.forMember.name})`}
+              </strong>
               <div className="small">
-                Dr. {followUp.r.doctor?.name} asked you to come back on {fmtDate(followUp.r.followUpDate)}.
+                {t("Dr. {doctor} asked you to come back on {date}.", { doctor: followUp.r.doctor?.name || "", date: fmtDate(followUp.r.followUpDate) })}
               </div>
             </div>
-            <Link to={bookFollowUpLink(followUp.r.doctor)} className="btn btn-success btn-sm ms-auto">
-              Book follow-up
+            <Link to={bookFollowUpLink(followUp.r.doctor, followUp.r.forMember?.member)} className="btn btn-success btn-sm ms-auto">
+              {t("Book follow-up")}
             </Link>
           </div>
         )}
 
         <div className="row g-3 g-md-4">
-          {TILES.map((t) => (
-            <div className="col-6 col-lg-3" key={t.to}>
+          {TILES.map((tile) => (
+            <div className="col-6 col-lg-3" key={tile.to}>
               <Tilt>
-                <Link to={t.to} className={`tile tile--${t.color}`}>
-                  <span className="tile__icon">{t.icon}</span>
-                  <h6 className="tile__title">{t.title}</h6>
-                  <p className="tile__text">{t.text}</p>
+                <Link to={tile.to} className={`tile tile--${tile.color}`}>
+                  <span className="tile__icon">{tile.icon}</span>
+                  <h6 className="tile__title">{t(tile.title)}</h6>
+                  <p className="tile__text">{t(tile.text)}</p>
                 </Link>
               </Tilt>
             </div>

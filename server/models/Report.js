@@ -22,6 +22,20 @@ const reportSchema = new mongoose.Schema(
     patient: { type: ObjectId, ref: "User", required: true },
     doctor: { type: ObjectId, ref: "User", required: true },
     appointment: { type: ObjectId, ref: "Appointment" },
+    // Booking ghar ke kisi member ke liye hui ho to uski jaankari (naam badle to bhi purana record sahi rahe)
+    forMember: {
+      type: new mongoose.Schema(
+        {
+          member: { type: ObjectId, ref: "FamilyMember" },
+          name: String,
+          relation: String,
+          age: Number,
+          gender: String,
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     diagnosis: { type: String, required: true },
     prescription: { type: String },
     notes: { type: String },

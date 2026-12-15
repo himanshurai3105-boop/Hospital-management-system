@@ -86,6 +86,9 @@ const VerifyPrescription = lazy(() => import("./pages/VerifyPrescription"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const DoctorsPage = lazy(() => import("./pages/DoctorsPage"));
 const SpecialitiesPage = lazy(() => import("./pages/SpecialitiesPage"));
+const RxTemplates = lazy(() => import("./pages/doctor/RxTemplates"));
+const FamilyPage = lazy(() => import("./pages/patient/Family"));
+const HealthRecords = lazy(() => import("./pages/patient/HealthRecords"));
 
 // Page ki file aate tak (sirf pehli baar, phir browser cache se)
 const PageLoader = () => (
@@ -211,6 +214,30 @@ function App() {
             }
           />
 
+          <Route
+            path="/doctor/templates"
+            element={
+              <ProtectedRoute allowedRoles={["doctor"]}>
+                <RxTemplates />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patient/family"
+            element={
+              <ProtectedRoute allowedRoles={["patient"]}>
+                <FamilyPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patient/health-records"
+            element={
+              <ProtectedRoute allowedRoles={["patient"]}>
+                <HealthRecords />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/doctor/add-report"
             element={

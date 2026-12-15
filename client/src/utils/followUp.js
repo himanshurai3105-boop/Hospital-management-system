@@ -16,6 +16,8 @@ export const followUpInfo = (date) => {
   return { days, text: `Follow-up in ${days} days (${fmtDate(date)})`, color: "info text-dark", upcoming: true };
 };
 
-// Usi doctor ke saath booking page (doctor pehle se chuna hua)
-export const bookFollowUpLink = (doctor) =>
-  `/patient/book-appointment?type=${doctor?.bookingType === "scheduled" ? "special" : "daily"}&doctor=${doctor?._id}`;
+// Usi doctor ke saath booking page (doctor pehle se chuna hua). memberId = report family member ki ho
+export const bookFollowUpLink = (doctor, memberId) =>
+  `/patient/book-appointment?type=${doctor?.bookingType === "scheduled" ? "special" : "daily"}&doctor=${doctor?._id}${
+    memberId ? `&member=${memberId}` : ""
+  }`;

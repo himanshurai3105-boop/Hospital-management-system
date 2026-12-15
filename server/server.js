@@ -108,6 +108,8 @@ app.use("/api/faqs", require("./routes/faqRoutes"));
 app.use("/api/auth", require("./routes/passwordRoutes"));
 app.use("/api/refunds", require("./routes/refundRoutes"));
 app.use("/api/leaves", require("./routes/leaveRoutes"));
+app.use("/api/family", require("./routes/familyRoutes"));
+app.use("/api/rx-templates", require("./routes/rxTemplateRoutes"));
 // Jo /api URL exist nahi karta, uska jawab JSON mein
 app.use("/api", (req, res) => res.status(404).json({ message: "Route not found" }));
 

@@ -4,6 +4,8 @@ import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
 import { fmtDMY } from "../../utils/dates";
+import { useAuth } from "../../context/AuthContext";
+import BookingForPicker from "../../components/BookingForPicker";
 
 const diseaseMap = {
   heart: "Cardiology", chest: "Cardiology", cardiac: "Cardiology",
@@ -36,6 +38,22 @@ const BookAppointment = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const type = searchParams.get("type");
+
+  // Family: booking kiske liye ("" = khud). ?member=<id> se pehle se chuna hua aata hai
+  const { user } = useAuth();
+  const [members, setMembers] = useState([]);
+  const [memberId, setMemberId] = useState(searchParams.get("member") || "");
+  useEffect(() => {
+    api
+      .get("/family")
+      .then((r) => {
+        setMembers(r.data);
+        // Link wala member hata diya gaya ho to khud ke liye
+        setMemberId((cur) => (cur && !r.data.some((m) => m._id === cur) ? "" : cur));
+      })
+      .catch(() => setMemberId(""));
+  }, []);
+  const memberParam = memberId ? { familyMemberId: memberId } : {};
   const mode = type === "daily" ? "queue" : type === "special" ? "scheduled" : null;
 
   // Queue-type state
@@ -130,7 +148,9 @@ const BookAppointment = () => {
     } else {
       setCheckingSlot(true);
       try {
-        const res = await api.get(`/appointments/queue/availability/${doc._id}`);
+        const res = await api.get(`/appointments/queue/availability/${doc._id}`, {
+          params: memberId ? { member: memberId } : {},
+        });
         setAvailability(res.data);
       } catch (error) {
         toast.error(error.response?.data?.message || "Could not check availability");
@@ -210,6 +230,7 @@ const BookAppointment = () => {
     runPayment(`Consultation with Dr. ${selectedDoctor.name}`, async (response) => {
      await api.post("/appointments/queue/book-with-payment", {
         doctorId: selectedDoctor._id,
+        ...memberParam,
         reason,
         razorpay_order_id: response.razorpay_order_id,
         razorpay_payment_id: response.razorpay_payment_id,
@@ -226,6 +247,7 @@ const BookAppointment = () => {
     try {
       await api.post("/appointments/scheduled/precheck", {
         doctorId: selectedDoctor._id,
+        ...memberParam,
         date: selectedDate,
         timeSlot: selectedSlot,
       });
@@ -238,6 +260,7 @@ const BookAppointment = () => {
     runPayment(`Consultation with Dr. ${selectedDoctor.name} on ${selectedDate}`, async (response) => {
       await api.post("/appointments/scheduled/book-with-payment", {
         doctorId: selectedDoctor._id,
+        ...memberParam,
         date: selectedDate,
         timeSlot: selectedSlot,
         reason,
@@ -279,6 +302,23 @@ const BookAppointment = () => {
     const matchesShiftFilter = mode !== "queue" || shiftFilter === "all" || doc.shiftType === shiftFilter;
     return matchesSearch && matchesSpecFilter && matchesShiftFilter;
   });
+
+  // Member badla: daily queue ki jaankari (ek din ek booking) usi vyakti ke hisaab se dobara
+  const changeMember = (id) => {
+    if (id === memberId) return;
+    setMemberId(id);
+    if (selectedDoctor && selectedDoctor.bookingType !== "scheduled") {
+      setCheckingSlot(true);
+      api
+        .get(`/appointments/queue/availability/${selectedDoctor._id}`, { params: id ? { member: id } : {} })
+        .then((res) => setAvailability(res.data))
+        .catch((error) => {
+          setAvailability(null);
+          toast.error(error.response?.data?.message || "Could not check availability");
+        })
+        .finally(() => setCheckingSlot(false));
+    }
+  };
 
   const resetSelection = () => {
     setSelectedDoctor(null);
@@ -329,6 +369,8 @@ const BookAppointment = () => {
             <button className="btn btn-link p-0 mb-3 text-start" onClick={resetSelection}>
               ← Change doctor
             </button>
+
+            <BookingForPicker user={user} members={members} value={memberId} onChange={changeMember} disabled={loading} />
 
             {selectedDoctor.bookingType === "scheduled" ? (
               <>

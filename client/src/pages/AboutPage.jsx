@@ -12,6 +12,7 @@ import { bookLink, telHref } from "../utils/publicLinks";
 import { getHomeLink } from "../utils/homeRoute";
 import { HOSPITAL } from "../config/hospitalInfo";
 import { tiltHandlers } from "../utils/tilt";
+import { useLang } from "../i18n/LangContext";
 
 const aboutTilt = tiltHandlers(9);
 
@@ -36,6 +37,7 @@ const PROMISES = [
 
 const AboutPage = () => {
   const { user, loading } = useAuth();
+  const { t } = useLang();
   const loggedIn = !loading && !!user;
   const staff = loggedIn && user.role !== "patient";
   const doctors = usePublicDoctors();
@@ -44,12 +46,12 @@ const AboutPage = () => {
 
   // Sirf wahi numbers jo system se pakke pata hain (aur config mein bhare gaye)
   const facts = [
-    doctors?.length ? [String(doctors.length), "doctors you can book online"] : null,
-    depts.length ? [String(depts.length), "departments under one roof"] : null,
-    HOSPITAL.established ? [HOSPITAL.established, "the year we opened"] : null,
-    HOSPITAL.beds ? [HOSPITAL.beds, "beds"] : null,
-    ["24×7", "doctors on duty across day, night and emergency shifts"],
-    ["15 days", "ahead you can book a specialist"],
+    doctors?.length ? [String(doctors.length), t("doctors you can book online")] : null,
+    depts.length ? [String(depts.length), t("departments under one roof")] : null,
+    HOSPITAL.established ? [HOSPITAL.established, t("the year we opened")] : null,
+    HOSPITAL.beds ? [HOSPITAL.beds, t("beds")] : null,
+    ["24×7", t("doctors on duty across day, night and emergency shifts")],
+    [t("15 days"), t("ahead you can book a specialist")],
   ]
     .filter(Boolean)
     .slice(0, 4);
@@ -63,18 +65,18 @@ const AboutPage = () => {
         <div className="container">
           <div className="row align-items-center g-4 g-lg-5">
             <div className="col-lg-6">
-              <div className="pub-crumbs"><Link to="/">Home</Link> / About us</div>
-              <h1>Caring for Noida, day and night.</h1>
-              <p className="pub-about-hero__lead">{lead}</p>
+              <div className="pub-crumbs"><Link to="/">{t("Home")}</Link> / {t("About us")}</div>
+              <h1>{t("Caring for Noida, day and night.")}</h1>
+              <p className="pub-about-hero__lead">{lead && t(lead)}</p>
               <div className="pub-hero__ctas">
                 <Link to={staff ? getHomeLink(user) : bookLink(user, "daily")} className="pub-btn pub-btn--primary">
-                  {staff ? "Go to my dashboard" : "Book an appointment"}
+                  {staff ? t("Go to my dashboard") : t("Book an appointment")}
                 </Link>
-                <Link to="/contact" className="pub-btn pub-btn--ghost">Contact us</Link>
+                <Link to="/contact" className="pub-btn pub-btn--ghost">{t("Contact us")}</Link>
               </div>
               {HOSPITAL.accreditations?.length > 0 && (
                 <div className="pub-badges">
-                  {HOSPITAL.accreditations.map((a) => <span key={a}>{a}</span>)}
+                  {HOSPITAL.accreditations.map((a) => <span key={a}>{t(a)}</span>)}
                 </div>
               )}
             </div>
@@ -89,7 +91,7 @@ const AboutPage = () => {
                   <a className="pub-about-photo__card" href={telHref(HOSPITAL.phone)}>
                     <span className="pub-about-photo__icon"><Icon name="ambulance" size={22} /></span>
                     <span>
-                      <small>Emergency helpline</small>
+                      <small>{t("Emergency helpline")}</small>
                       <b>{HOSPITAL.phone}</b>
                     </span>
                   </a>
@@ -107,8 +109,8 @@ const AboutPage = () => {
           <div className="container">
             <div className="pub-story">
               <div className="pub-story__text">
-                <h2 className="pub-story__title">Who we are</h2>
-                {story.map((p) => <p key={p.slice(0, 24)}>{p}</p>)}
+                <h2 className="pub-story__title">{t("Who we are")}</h2>
+                {story.map((p) => <p key={p.slice(0, 24)}>{t(p)}</p>)}
               </div>
               <div className="pub-facts">
                 {facts.map(([n, label]) => (
@@ -130,15 +132,15 @@ const AboutPage = () => {
                 {HOSPITAL.mission && (
                   <div className="pub-mv__item pub-mv__item--dark">
                     <Icon name="target" size={30} />
-                    <h2>Our mission</h2>
-                    <p>{HOSPITAL.mission}</p>
+                    <h2>{t("Our mission")}</h2>
+                    <p>{t(HOSPITAL.mission)}</p>
                   </div>
                 )}
                 {HOSPITAL.vision && (
                   <div className="pub-mv__item">
                     <Icon name="eye" size={30} />
-                    <h2>Our vision</h2>
-                    <p>{HOSPITAL.vision}</p>
+                    <h2>{t("Our vision")}</h2>
+                    <p>{t(HOSPITAL.vision)}</p>
                   </div>
                 )}
               </div>
@@ -151,15 +153,15 @@ const AboutPage = () => {
           <section className="pub-section pub-section--tint">
             <div className="container">
               <div className="pub-head">
-                <h2>Facilities and services</h2>
-                <p>From a routine check-up to an overnight stay, without leaving the building.</p>
+                <h2>{t("Facilities and services")}</h2>
+                <p>{t("From a routine check-up to an overnight stay, without leaving the building.")}</p>
               </div>
               <div className="pub-facilities">
                 {HOSPITAL.facilities.map(([icon, title, text]) => (
                   <div className="pub-facility" key={title}>
                     <span className="pub-facility__icon"><Icon name={icon} size={24} /></span>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
+                    <h3>{t(title)}</h3>
+                    <p>{t(text)}</p>
                   </div>
                 ))}
               </div>
@@ -171,15 +173,15 @@ const AboutPage = () => {
         <section className="pub-section">
           <div className="container">
             <div className="pub-head">
-              <h2>What you can expect from us</h2>
-              <p>Three promises our whole system is built around.</p>
+              <h2>{t("What you can expect from us")}</h2>
+              <p>{t("Three promises our whole system is built around.")}</p>
             </div>
             <div className="pub-promises">
               {PROMISES.map((p) => (
                 <div className="pub-promise" key={p.title}>
                   <div className="pub-promise__icon"><Icon name={p.icon} size={24} /></div>
-                  <h3>{p.title}</h3>
-                  <p>{p.text}</p>
+                  <h3>{t(p.title)}</h3>
+                  <p>{t(p.text)}</p>
                 </div>
               ))}
             </div>
@@ -192,10 +194,10 @@ const AboutPage = () => {
             <div className="container">
               <div className="pub-head pub-head--row">
                 <div>
-                  <h2>The doctors behind your care</h2>
-                  <p>Ratings come from patients after their appointment.</p>
+                  <h2>{t("The doctors behind your care")}</h2>
+                  <p>{t("Ratings come from patients after their appointment.")}</p>
                 </div>
-                <Link to="/doctors" className="pub-btn pub-btn--ghost pub-btn--sm">See all doctors</Link>
+                <Link to="/doctors" className="pub-btn pub-btn--ghost pub-btn--sm">{t("See all doctors")}</Link>
               </div>
               <DoctorsGrid limit={4} />
             </div>
@@ -206,14 +208,14 @@ const AboutPage = () => {
         <section className="pub-section">
           <div className="container">
             <div className="pub-head">
-              <h2>Our specialities</h2>
-              <p>Select a speciality to see its doctors.</p>
+              <h2>{t("Our specialities")}</h2>
+              <p>{t("Select a speciality to see its doctors.")}</p>
             </div>
             <Departments />
           </div>
         </section>
 
-        <Testimonials title="In our patients' words" />
+        <Testimonials title={t("In our patients' words")} />
 
         <section className="pub-section">
           <div className="container">
@@ -225,11 +227,11 @@ const AboutPage = () => {
           <div className="container">
             <div className="pub-cta">
               <div>
-                <h2>Need to see a doctor?</h2>
-                <p>Book a same-day token or a specialist slot in a couple of minutes.</p>
+                <h2>{t("Need to see a doctor?")}</h2>
+                <p>{t("Book a same-day token or a specialist slot in a couple of minutes.")}</p>
               </div>
               <Link to={staff ? getHomeLink(user) : bookLink(user, "daily")} className="pub-btn pub-btn--light">
-                {staff ? "Go to my dashboard" : "Book an appointment"}
+                {staff ? t("Go to my dashboard") : t("Book an appointment")}
               </Link>
             </div>
           </div>

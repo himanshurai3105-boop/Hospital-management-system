@@ -24,7 +24,10 @@ exports.streamRxPdf = async (res, report, labOrders = []) => {
 
   const L = 40;
   const W = 515;
-  const p = report.patient || {};
+  // Family member ke liye report ho to PDF par usi ka naam/umar; Hospital ID account wale ki
+  const acct = report.patient || {};
+  const fm = report.forMember?.name ? report.forMember : null;
+  const p = fm ? { name: fm.name, age: fm.age, gender: fm.gender, hospitalId: acct.hospitalId } : acct;
   const d = report.doctor || {};
   const bottom = 770;
   const ensure = (y, need) => {
@@ -49,7 +52,8 @@ exports.streamRxPdf = async (res, report, labOrders = []) => {
   info("Patient", p.name, L, y);
   info("Date", dateOnly(report.createdAt), 320, y, 120);
   y += 17;
-  info("Hospital ID", p.hospitalId, L, y);
+  if (fm) info("Account", `${acct.hospitalId || "-"} (${acct.name || "-"})`, L, y);
+  else info("Hospital ID", p.hospitalId, L, y);
   info("Rx No.", report.verifyCode, 320, y, 120);
   y += 17;
   info("Age / Sex", `${p.age ?? "-"} / ${p.gender ?? "-"}`, L, y);

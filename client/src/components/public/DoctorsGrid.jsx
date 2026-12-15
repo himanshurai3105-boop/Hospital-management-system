@@ -4,6 +4,7 @@ import { usePublicDoctors } from "../../utils/usePublicDoctors";
 import { bookLink, tintFor, drName } from "../../utils/publicLinks";
 import { HOSPITAL } from "../../config/hospitalInfo";
 import Icon from "./Icon";
+import { useLang } from "../../i18n/LangContext";
 
 const SHIFT = { day: "Day OPD", night: "Night OPD", emergency: "Emergency" };
 
@@ -21,6 +22,7 @@ const Avatar = ({ d }) => {
 // list = pehle se filter ki hui list (Doctors page), na do to saare doctors
 const DoctorsGrid = ({ limit = 8, list }) => {
   const { user } = useAuth();
+  const { t } = useLang();
   const all = usePublicDoctors();
   const doctors = list ?? all;
   if (doctors === null) return <div className="pub-docs placeholder-glow">{[1, 2, 3, 4].map((i) => <div className="pub-doc" key={i} style={{ height: 250 }} />)}</div>;
@@ -40,28 +42,30 @@ const DoctorsGrid = ({ limit = 8, list }) => {
             <div className="pub-doc__card">
               <Avatar d={d} />
               <h3>{drName(d.name)}</h3>
-              <span className="pub-doc__spec">{d.specialization || "General Medicine"}</span>
+              <span className="pub-doc__spec">{t(d.specialization || "General Medicine")}</span>
               <div className="pub-doc__meta">
-                {d.experience ? <>{d.experience} years of experience<br /></> : null}
-                {SHIFT[d.shiftType] || "OPD"}
-                {d.bookingType === "scheduled" ? ", by appointment" : ", same-day token"}
+                {d.experience ? <>{t("{n} years of experience", { n: d.experience })}<br /></> : null}
+                {t(SHIFT[d.shiftType] || "OPD")}
+                {d.bookingType === "scheduled" ? t(", by appointment") : t(", same-day token")}
                 <br />
                 {d.totalReviews > 0 ? (
                   <>
                     <span className="stars" aria-hidden="true">{"★".repeat(Math.round(d.avgRating))}</span>{" "}
-                    {d.avgRating} from {d.totalReviews} {d.totalReviews === 1 ? "review" : "reviews"}
+                    {d.totalReviews === 1
+                      ? t("{r} from 1 review", { r: d.avgRating })
+                      : t("{r} from {n} reviews", { r: d.avgRating, n: d.totalReviews })}
                   </>
                 ) : (
-                  "New on CityCare"
+                  t("New on CityCare")
                 )}
               </div>
-              {hours && <div className="pub-doc__hours">🕒 {hours}</div>}
+              {hours && <div className="pub-doc__hours">🕒 {t(hours)}</div>}
               <div className="pub-doc__foot">
                 <span className="pub-doc__fee">
-                  ₹{d.fees ?? "-"} <small>fee</small>
+                  ₹{d.fees ?? "-"} <small>{t("fee")}</small>
                 </span>
                 <Link className="pub-doc__book" to={bookLink(user, d.bookingType === "scheduled" ? "special" : "daily", d._id)}>
-                  Book now
+                  {t("Book now")}
                   <span className="pub-doc__arrow"><Icon name="arrowRight" size={18} /></span>
                 </Link>
               </div>

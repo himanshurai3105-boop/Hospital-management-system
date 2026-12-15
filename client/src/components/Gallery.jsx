@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HOSPITAL } from "../config/hospitalInfo";
 import { tiltHandlers } from "../utils/tilt";
+import { useLang } from "../i18n/LangContext";
 
 // Photos config/hospitalInfo.js ke "gallery" se aati hain (wahin nayi photo jodo)
 
@@ -40,29 +41,30 @@ const Lightbox = ({ images, index, onClose, onMove }) => {
     touch.current = null;
   };
 
+  const { t } = useLang();
   return createPortal(
     <div
       className="pub-lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label={img.caption}
+      aria-label={t(img.caption)}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <button ref={closeRef} type="button" className="pub-lightbox__close" onClick={onClose} aria-label="Close photo">
+      <button ref={closeRef} type="button" className="pub-lightbox__close" onClick={onClose} aria-label={t("Close photo")}>
         ✕
       </button>
       {images.length > 1 && (
         <>
-          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--prev" onClick={() => onMove(-1)} aria-label="Previous photo">‹</button>
-          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--next" onClick={() => onMove(1)} aria-label="Next photo">›</button>
+          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--prev" onClick={() => onMove(-1)} aria-label={t("Previous photo")}>‹</button>
+          <button type="button" className="pub-lightbox__nav pub-lightbox__nav--next" onClick={() => onMove(1)} aria-label={t("Next photo")}>›</button>
         </>
       )}
       <figure className="pub-lightbox__figure" key={index}>
-        <img src={img.url} alt={img.caption} />
+        <img src={img.url} alt={t(img.caption)} />
         <figcaption>
-          <span>{img.caption}</span>
+          <span>{t(img.caption)}</span>
           <span className="pub-lightbox__count">{index + 1} / {images.length}</span>
         </figcaption>
       </figure>
@@ -72,6 +74,7 @@ const Lightbox = ({ images, index, onClose, onMove }) => {
 };
 
 const Gallery = () => {
+  const { t } = useLang();
   const [broken, setBroken] = useState({});
   const images = (HOSPITAL.gallery || []).filter((g) => g.url && !broken[g.url]);
   const [open, setOpen] = useState(null);
@@ -91,7 +94,7 @@ const Gallery = () => {
             className="pub-photo"
             onClick={() => setOpen(i)}
             {...tilt}
-            aria-label={`Open photo: ${img.caption}`}
+            aria-label={`${t("Open photo:")} ${t(img.caption)}`}
           >
             <span className="pub-photo__inner">
               <img
@@ -101,7 +104,7 @@ const Gallery = () => {
                 onError={() => setBroken((b) => ({ ...b, [img.url]: true }))}
               />
               <span className="pub-photo__glare" aria-hidden="true" />
-              <span className="pub-photo__caption">{img.caption}</span>
+              <span className="pub-photo__caption">{t(img.caption)}</span>
               <span className="pub-photo__zoom" aria-hidden="true">⤢</span>
             </span>
           </button>

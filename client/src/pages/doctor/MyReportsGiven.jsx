@@ -4,6 +4,7 @@ import api from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { toast } from "react-toastify";
 import { openRxPdf } from "../../utils/labPdf";
+import { patientName, patientNote } from "../../utils/patientLabel";
 
 const downloadRx = async (id) => {
   try {
@@ -39,7 +40,7 @@ const MyReportsGiven = () => {
   const shown = reports.filter(
     (r) =>
       !term ||
-      r.patient?.name?.toLowerCase().includes(term) ||
+      patientName(r).toLowerCase().includes(term) ||
       r.patient?.hospitalId?.toLowerCase().includes(term)
   );
 
@@ -73,7 +74,8 @@ const MyReportsGiven = () => {
                   <div className="card shadow-sm p-3 h-100">
                     <div className="d-flex justify-content-between">
                       <div>
-                        <h6 className="mb-0">{r.patient?.name}</h6>
+                        <h6 className="mb-0">{patientName(r)}</h6>
+                        {patientNote(r) && <div className="small text-muted">{patientNote(r)}</div>}
                         <small className="text-muted">{r.patient?.hospitalId}</small>
                       </div>
                       <div className="d-flex gap-2 align-self-start">

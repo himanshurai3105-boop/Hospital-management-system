@@ -319,3 +319,98 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 .month-bars .bar { width: 100%; border-radius: 0.4rem 0.4rem 0 0; background: var(--grad); min-height: 3px; transition: height 0.3s ease; }
 .leave-banner { background: #fff1f2; color: #be123c; border-radius: 0.7rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; font-weight: 500; }
 .leave-banner--soon { background: #fff7e6; color: #b45309; }
+/* ---------- Prescription templates bar (doctor) ---------- */
+.rx-bar { padding: 14px 18px; border: 1px solid #e2e8f0; transition: border-color .2s, background-color .2s; }
+.rx-bar--on { border-color: #93b4f5; background: #f5f8ff; }
+.rx-bar__icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; background: #eef2ff; }
+.rx-bar--on .rx-bar__icon { background: #0d6efd; filter: saturate(1.2); }
+.rx-bar__switch { width: 2.6em !important; height: 1.4em; cursor: pointer; }
+.rx-bar .form-check-label { margin-left: 6px; min-width: 1.8em; }
+.rx-chip { border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+.rx-chip__count { font-size: .72rem; background: rgba(13,110,253,.12); color: inherit; border-radius: 999px; padding: 0 7px; }
+.rx-chip:hover .rx-chip__count { background: rgba(255,255,255,.25); }
+
+/* ---------- Hindi / English button ---------- */
+.lang-toggle { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 999px; padding: 3px 12px 3px 4px; font-size: .85rem; font-weight: 600; line-height: 1.4; cursor: pointer; transition: background-color .15s; white-space: nowrap; }
+.lang-toggle:hover { background: rgba(255,255,255,.14); }
+.lang-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lang-toggle__icon { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #c8102e; display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
+.lang-toggle--nav .lang-toggle__icon { color: #0d6efd; }
+.lang-toggle--menu { color: #0b2545; border-color: #dce3ee; margin: 6px 0; }
+.lang-toggle--menu .lang-toggle__icon { background: #e8f0fe; color: #1355d6; }
+html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanagari", sans-serif; }
+/* Hindi labels lambe hote hain: badi screen se thodi chhoti screen par menu kasa hua */
+@media (min-width: 1200px) and (max-width: 1359.98px) {
+  .app-nav .nav-link-btn { padding: 0.45rem 0.55rem; font-size: 0.85rem; }
+  .app-nav__brand { font-size: 1rem; }
+  .app-nav__user { margin-left: 0.4rem; gap: 0.35rem; }
+  .app-nav__inner { gap: 0.6rem; }
+}
+
+/* ---------- Family ---------- */
+.family-card { display: flex; gap: 14px; padding: 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 10px 24px -20px rgba(15,23,42,.4); }
+.family-card--me { background: #f5f8ff; border-color: #c9d8fb; }
+.family-card__avatar { flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: #1355d6; }
+.family-card__avatar--member { background: #7c3aed; }
+.family-card__body { min-width: 0; flex: 1; }
+.family-card__rel { font-size: .75rem; font-weight: 600; color: #4338ca; background: #eef2ff; border-radius: 999px; padding: 2px 10px; }
+.family-card__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+.family-empty { display: flex; gap: 14px; align-items: center; padding: 18px; border: 1px dashed #cbd5e1; border-radius: 16px; background: #fff; }
+.family-empty > span { font-size: 2rem; }
+.for-badge { font-size: .75rem; font-weight: 600; color: #6d28d9; background: #f3e8ff; border-radius: 999px; padding: 2px 10px; width: fit-content; }
+
+/* ---------- Booking for ---------- */
+.booking-for { padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
+.booking-for__label { font-weight: 600; font-size: .92rem; margin-bottom: 8px; }
+
+/* ---------- Health timeline ---------- */
+.hr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.hr-chips button { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 999px; padding: 7px 15px; font-size: .9rem; font-weight: 500; transition: background-color .15s, border-color .15s; }
+.hr-chips button:hover:not(:disabled) { border-color: #0d6efd; }
+.hr-chips button.is-on { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+.hr-chips--small button { padding: 5px 12px; font-size: .85rem; }
+.hr-chips__add { align-self: center; font-size: .88rem; font-weight: 600; text-decoration: none; padding: 0 4px; }
+.hr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.hr-stats > div { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+.hr-stats strong { display: block; font-size: 1.5rem; line-height: 1.1; }
+.hr-stats span { font-size: .8rem; color: #64748b; }
+.hr-stats__warn { border-color: #fecaca !important; background: #fff5f5 !important; }
+.hr-stats__warn strong { color: #c8102e; }
+.hr-month { margin-top: 18px; }
+.hr-month__title { font-size: .85rem; font-weight: 700; color: #475569; margin: 0 0 10px 2px; }
+.hr-list { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid #e2e8f0; margin-left: 18px; }
+.hr-item { position: relative; margin-bottom: 14px; }
+.hr-item__icon { position: absolute; left: -41px; top: 10px; width: 36px; height: 36px; border-radius: 50%; background: #fff; border: 2px solid #e2e8f0; display: grid; place-items: center; font-size: 1rem; }
+.hr-item--prescription .hr-item__icon { border-color: #93b4f5; }
+.hr-item--lab .hr-item__icon { border-color: #86d5b9; }
+.hr-item__card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
+.hr-item__head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.hr-item__kind { font-size: .78rem; font-weight: 600; color: #1355d6; }
+.hr-item--lab .hr-item__kind { color: #0e9f6e; }
+.hr-item--visit .hr-item__kind { color: #475569; }
+.hr-who { font-size: .75rem; font-weight: 600; color: #6d28d9; background: #f3e8ff; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.hr-meds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hr-meds span { font-size: .82rem; background: #f1f5f9; border-radius: 8px; padding: 3px 9px; }
+.hr-values { width: 100%; font-size: .86rem; border-collapse: collapse; }
+.hr-values th { font-size: .75rem; color: #64748b; font-weight: 600; text-align: left; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; }
+.hr-values td { padding: 6px; border-bottom: 1px solid #f1f5f9; }
+.hr-values__out { background: #fff5f5; }
+.hr-flag { font-weight: 700; }
+.hr-flag--bad { color: #c8102e; }
+.hr-flag--warn { color: #b45309; }
+.hr-note { color: #9a3412; background: #fff7ed; border-radius: 8px; padding: 6px 10px; }
+.hr-empty { text-align: center; padding: 40px 20px; background: #fff; border: 1px dashed #cbd5e1; border-radius: 16px; }
+.hr-empty > span { font-size: 2rem; display: block; }
+.hr-printonly { display: none; }
+@media (max-width: 575.98px) {
+  .hr-stats { grid-template-columns: repeat(2, 1fr); }
+  .hr-list { margin-left: 14px; padding-left: 18px; }
+  .hr-item__icon { left: -35px; width: 32px; height: 32px; }
+  .hr-item__head { flex-direction: column; }
+}
+@media print {
+  .app-nav, .hr-noprint, .Toastify { display: none !important; }
+  .hr-printonly { display: block; }
+  .hr-item, .hr-item__card { break-inside: avoid; }
+  body { background: #fff !important; }
+}

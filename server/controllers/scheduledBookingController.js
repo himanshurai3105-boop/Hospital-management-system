@@ -5,6 +5,7 @@ const S = require("../utils/slotTime");
 const { leaveOn, leavesInRange, idsOnLeave, describe } = require("../utils/leaveUtil");
 const { signatureOk, paymentAlreadyUsed, verifyPayment } = require("../utils/payments");
 const { notifyBooking } = require("../utils/notify");
+const { resolveMember, personFilter } = require("../utils/family");
 
 const ACTIVE = { $nin: ["cancelled"] };
 
@@ -111,7 +112,9 @@ exports.getFreeDoctors = async (req, res) => {
 };
 
 // ---------- common validation (precheck + book dono use karte hain) ----------
-const validateBooking = async ({ patientId, doctorId, date, timeSlot }) => {
+const validateBooking = async ({ patientId, doctorId, date, timeSlot, memberId }) => {
+  const who = await resolveMember(patientId, memberId);
+  if (who.message) return who;
   if (!S.isDateInWindow(date)) return { status: 400, message: "Invalid date" };
   if (!S.generateSlots().includes(timeSlot)) return { status: 400, message: "Invalid time slot" };
   if (!S.isSlotBookable(date, timeSlot)) {
@@ -127,10 +130,11 @@ const validateBooking = async ({ patientId, doctorId, date, timeSlot }) => {
   const { start, end } = S.dayRange(date);
   // "pending" = reception par online payment adhura chhoda gaya, wo block nahi karta
   const already = await Appointment.findOne({
-    patient: patientId, date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
+    ...personFilter(patientId, who.memberId), date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
   });
   if (already) {
-    return { status: 409, message: "You already have an appointment on this date. Only one appointment per day is allowed." };
+    const whoText = who.snapshot ? `${who.snapshot.name} already has` : "You already have";
+    return { status: 409, message: `${whoText} an appointment on this date. Only one appointment per day is allowed.` };
   }
 
   const booked = await loadBooked([doctor._id], date, date);
@@ -138,14 +142,14 @@ const validateBooking = async ({ patientId, doctorId, date, timeSlot }) => {
   if (S.isBlocked(slotStart, booked[`${doctor._id}|${date}`] || [])) {
     return { status: 409, message: "This slot was just booked by someone else. Please pick another." };
   }
-  return { doctor };
+  return { doctor, who };
 };
 
 // ---------- POST /scheduled/precheck  (payment se PEHLE) ----------
 exports.precheck = async (req, res) => {
   try {
-    const { doctorId, date, timeSlot } = req.body;
-    const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot });
+    const { doctorId, date, timeSlot, familyMemberId } = req.body;
+    const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot, memberId: familyMemberId });
     if (v.message) return res.status(v.status).json({ message: v.message });
     res.json({ ok: true });
   } catch (err) {
@@ -161,7 +165,7 @@ const tryRefund = async (paymentId, meta = {}) => (await issueRefund({ paymentId
 exports.bookWithPayment = async (req, res) => {
   try {
     const {
-      doctorId, date, timeSlot, reason,
+      doctorId, date, timeSlot, reason, familyMemberId,
       razorpay_order_id, razorpay_payment_id, razorpay_signature,
     } = req.body;
 
@@ -175,7 +179,7 @@ exports.bookWithPayment = async (req, res) => {
     }
 
     // 2. Slot + one-per-day + double booking check
-    const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot });
+    const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot, memberId: familyMemberId });
     if (v.message) {
       const refundId = await tryRefund(razorpay_payment_id, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable" });
       return res.status(v.status).json({
@@ -212,6 +216,7 @@ exports.bookWithPayment = async (req, res) => {
         razorpayOrderId: razorpay_order_id,
         razorpayPaymentId: razorpay_payment_id,
         amountPaid: v.doctor.fees || 0,
+        forMember: v.who.snapshot,
       });
       notifyBooking(appt);
       return res.status(201).json(appt);

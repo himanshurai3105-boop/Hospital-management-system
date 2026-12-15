@@ -6,6 +6,7 @@ const Appointment = require("../models/Appointment");
 const User = require("../models/User");
 const S = require("../utils/slotTime");
 const Q = require("../utils/queueShift");
+const { resolveMember, personFilter } = require("../utils/family");
 
 const { CONFIRMED_LIMIT, DAILY_MAX } = Q;
 const PARTIAL_REFUND = 0.75; // same-day cancel par 25% cut
@@ -50,8 +51,11 @@ const { issueRefund } = require("../utils/refunds");
 const refundPayment = async (paymentId, rupees, meta = {}) =>
   (await issueRefund({ paymentId, amount: rupees, ...meta })).refundId;
 
-const validateQueueBooking = async (patientId, doctorId) => {
+// memberId: ghar ke kis member ke liye (khaali = khud ke liye)
+const validateQueueBooking = async (patientId, doctorId, memberId) => {
   if (!mongoose.isValidObjectId(doctorId)) return { status: 400, message: "Invalid doctor" };
+  const who = await resolveMember(patientId, memberId);
+  if (who.message) return who;
   const doctor = await User.findOne({ _id: doctorId, role: "doctor", bookingType: "queue", isActive: { $ne: false } });
   if (!doctor) return { status: 404, message: "Doctor not found" };
 
@@ -67,19 +71,21 @@ const validateQueueBooking = async (patientId, doctorId) => {
   }
   const { start, end } = S.dayRange(queueDate);
   // "pending" = reception par online payment adhura chhoda gaya, wo block nahi karta
+  // Ek vyakti, ek din, ek appointment (khud aur har family member alag gine jaate hain)
   const already = await Appointment.findOne({
-    patient: patientId, date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
+    ...personFilter(patientId, who.memberId), date: { $gte: start, $lt: end }, status: { $nin: ["cancelled", "pending"] },
   });
   if (already) {
-    return { status: 409, message: "You already have an appointment on this date. Only one appointment per day is allowed." };
+    const whoText = who.snapshot ? `${who.snapshot.name} already has` : "You already have";
+    return { status: 409, message: `${whoText} an appointment on this date. Only one appointment per day is allowed.` };
   }
-  return { doctor, settings, queueDate };
+  return { doctor, settings, queueDate, who };
 };
 
 // GET /queue/availability/:doctorId
 exports.getAvailability = async (req, res) => {
   try {
-    const v = await validateQueueBooking(req.user._id, req.params.doctorId);
+    const v = await validateQueueBooking(req.user._id, req.params.doctorId, req.query.member);
     if (v.message) return res.status(v.status).json({ message: v.message });
 
     const queue = await loadQueue(v.doctor._id, v.queueDate);
@@ -101,7 +107,7 @@ exports.getAvailability = async (req, res) => {
 // POST /queue/book-with-payment
 exports.bookWithPayment = async (req, res) => {
   try {
-    const { doctorId, reason, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const { doctorId, reason, familyMemberId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
     if (!signatureOk(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
       return res.status(400).json({ message: "Payment verification failed" });
@@ -111,7 +117,7 @@ exports.bookWithPayment = async (req, res) => {
       return res.status(409).json({ message: "This payment was already used" });
     }
 
-    const v = await validateQueueBooking(req.user._id, doctorId);
+    const v = await validateQueueBooking(req.user._id, doctorId, familyMemberId);
     if (v.message) {
       const rid = await refundPayment(razorpay_payment_id, undefined, { patient: req.user._id, doctor: doctorId, reason: "slot_unavailable", note: v.message });
       return res.status(v.status).json({
@@ -150,6 +156,7 @@ exports.bookWithPayment = async (req, res) => {
       paymentMethod: "online",
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
+      forMember: v.who.snapshot,
     });
 
     if ((await countFor(v.doctor._id, v.queueDate)) > DAILY_MAX) {
@@ -196,6 +203,7 @@ exports.getMyQueue = async (req, res) => {
         amountPaid: paid,
         refundPercent: pct * 100,
         refundAmount: Math.round(paid * pct * 100) / 100,
+        forMember: a.forMember?.name ? a.forMember : undefined,
       });
     }
     res.json(out);

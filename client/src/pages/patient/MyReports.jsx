@@ -5,6 +5,7 @@ import api from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { openRxPdf } from "../../utils/labPdf";
 import { fmtDate as fmt, followUpInfo, bookFollowUpLink } from "../../utils/followUp";
+import ForBadge from "../../components/ForBadge";
 
 
 const MyReports = () => {
@@ -70,6 +71,7 @@ const MyReports = () => {
                           Dr. {r.doctor?.name} <span className="text-muted fw-normal">({r.doctor?.specialization})</span>
                         </h6>
                         <small className="text-muted">{fmt(r.createdAt)}</small>
+                        <ForBadge item={r} className="d-block mt-1" />
                       </div>
                       <button
                         className="btn btn-sm btn-outline-primary text-nowrap"
@@ -100,7 +102,7 @@ const MyReports = () => {
                       <div className="d-flex align-items-center flex-wrap gap-2 mt-2 pt-2 border-top">
                         <span className={`badge bg-${fu.color}`}>📅 {fu.text}</span>
                         {fu.upcoming && r.doctor?._id && (
-                          <Link to={bookFollowUpLink(r.doctor)} className="btn btn-sm btn-success ms-auto">
+                          <Link to={bookFollowUpLink(r.doctor, r.forMember?.member)} className="btn btn-sm btn-success ms-auto">
                             Book follow-up
                           </Link>
                         )}

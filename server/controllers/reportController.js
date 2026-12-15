@@ -158,6 +158,7 @@ exports.createReport = async (req, res) => {
       patient: appointment.patient,
       doctor: req.user._id,
       appointment: appointment._id,
+      forMember: appointment.forMember?.member ? appointment.forMember : undefined,
       diagnosis: dx.slice(0, 2000),
       prescription: prescription ? String(prescription).slice(0, 2000) : undefined,
       notes: notes ? String(notes).slice(0, 2000) : undefined,
@@ -174,6 +175,7 @@ exports.createReport = async (req, res) => {
             patient: appointment.patient,
             doctor: req.user._id,
             appointment: appointment._id,
+            forMember: report.forMember?.member ? report.forMember : undefined,
             test: t.test._id,
             testName: t.test.name,
             category: t.test.category,
@@ -359,6 +361,7 @@ exports.updateReport = async (req, res) => {
             patient: report.patient,
             doctor: req.user._id,
             appointment: report.appointment,
+            forMember: report.forMember?.member ? report.forMember : undefined,
             test: w.test._id,
             testName: w.test.name,
             category: w.test.category,
@@ -507,7 +510,7 @@ exports.verifyPrescription = async (req, res) => {
       updatedOn: report.editedAt || null,
       doctor: { name: report.doctor?.name, specialization: report.doctor?.specialization },
       patient: {
-        name: maskName(report.patient?.name),
+        name: maskName(report.forMember?.name || report.patient?.name),
         hospitalId: report.patient?.hospitalId ? `****${String(report.patient.hospitalId).slice(-4)}` : "",
       },
       medicines: (report.prescribedMedicines || []).map((m) => ({

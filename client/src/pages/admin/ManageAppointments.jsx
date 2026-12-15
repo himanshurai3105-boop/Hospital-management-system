@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "../../services/api";
 import Navbar from "../../components/Navbar";
+import { patientName, patientNote } from "../../utils/patientLabel";
 
 const statusColors = {
   pending: "warning",
@@ -49,7 +50,10 @@ const ManageAppointments = () => {
               <tbody>
                 {appointments.map((appt) => (
                   <tr key={appt._id}>
-                    <td>{appt.patient?.name || "N/A"}</td>
+                    <td>
+                      {patientName(appt) || "N/A"}
+                      {patientNote(appt) && <div className="small text-muted">{patientNote(appt)}</div>}
+                    </td>
                     <td>{appt.doctor?.name || "N/A"}</td>
                     <td>{new Date(appt.date).toLocaleDateString()}</td>
                     <td>{appt.timeSlot}</td>

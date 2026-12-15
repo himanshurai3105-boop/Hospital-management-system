@@ -5,9 +5,10 @@ import SiteFooter from "../components/SiteFooter";
 import DoctorsGrid from "../components/public/DoctorsGrid";
 import Icon from "../components/public/Icon";
 import { usePublicDoctors, groupDepartments } from "../utils/usePublicDoctors";
-import { departmentInfo } from "../utils/departmentInfo";
+import { departmentSearchText } from "../utils/departmentInfo";
 import { telHref, fmtPhone } from "../utils/publicLinks";
 import { HOSPITAL } from "../config/hospitalInfo";
+import { useLang } from "../i18n/LangContext";
 
 const SHIFTS = [
   ["all", "Any time"],
@@ -24,7 +25,7 @@ const TYPES = [
 // Search mein naam, speciality aur uski jaankari ("heart", "bachche" jaise shabd) sab dekhte hain
 const matches = (d, term) => {
   if (!term) return true;
-  const hay = [d.name, d.specialization, departmentInfo(d.specialization).text].join(" ").toLowerCase();
+  const hay = `${String(d.name || "").toLowerCase()} ${departmentSearchText(d.specialization)}`;
   return term
     .toLowerCase()
     .split(/\s+/)
@@ -33,6 +34,7 @@ const matches = (d, term) => {
 
 const DoctorsPage = () => {
   const doctors = usePublicDoctors();
+  const { t } = useLang();
   const [params, setParams] = useSearchParams();
   const speciality = params.get("speciality") || "all";
   const [term, setTerm] = useState("");
@@ -74,9 +76,9 @@ const DoctorsPage = () => {
 
       <header className="pub-pagehead">
         <div className="container">
-          <div className="pub-crumbs"><Link to="/">Home</Link> / Doctors</div>
-          <h1>Find a doctor</h1>
-          <p>Search by name, speciality or what you need help with, then book a same-day token or an appointment.</p>
+          <div className="pub-crumbs"><Link to="/">{t("Home")}</Link> / {t("Doctors")}</div>
+          <h1>{t("Find a doctor")}</h1>
+          <p>{t("Search by name, speciality or what you need help with, then book a same-day token or an appointment.")}</p>
         </div>
       </header>
 
@@ -88,35 +90,35 @@ const DoctorsPage = () => {
               <Icon name="stethoscope" size={20} />
               <input
                 type="search"
-                placeholder="Search a doctor, speciality or problem (for example: heart, child, skin)"
+                placeholder={t("Search a doctor, speciality or problem (for example: heart, child, skin)")}
                 value={term}
                 onChange={(e) => setTerm(e.target.value)}
-                aria-label="Search doctors"
+                aria-label={t("Search doctors")}
               />
             </label>
             <select
               className="pub-select"
               value={specialities.includes(speciality) ? speciality : "all"}
               onChange={(e) => setSpeciality(e.target.value)}
-              aria-label="Speciality"
+              aria-label={t("Speciality")}
             >
-              <option value="all">All specialities</option>
+              <option value="all">{t("All specialities")}</option>
               {specialities.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>{t(s)}</option>
               ))}
             </select>
             <div className="pub-filters__row">
-            <div className="pub-chips" role="group" aria-label="Timing">
+            <div className="pub-chips" role="group" aria-label={t("Timing")}>
               {SHIFTS.map(([v, label]) => (
                 <button key={v} type="button" className={shift === v ? "is-on" : ""} aria-pressed={shift === v} onClick={() => setShift(v)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
-            <div className="pub-chips" role="group" aria-label="Booking type">
+            <div className="pub-chips" role="group" aria-label={t("Booking type")}>
               {TYPES.map(([v, label]) => (
                 <button key={v} type="button" className={type === v ? "is-on" : ""} aria-pressed={type === v} onClick={() => setType(v)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -127,12 +129,14 @@ const DoctorsPage = () => {
             <div className="pub-results">
               <span>
                 {filtered.length === doctors.length
-                  ? `${doctors.length} ${doctors.length === 1 ? "doctor" : "doctors"}`
-                  : `${filtered.length} of ${doctors.length} doctors`}
-                {speciality !== "all" && <> in <b>{speciality}</b></>}
+                  ? doctors.length === 1
+                    ? t("1 doctor")
+                    : t("{n} doctors", { n: doctors.length })
+                  : t("{a} of {b} doctors", { a: filtered.length, b: doctors.length })}
+                {speciality !== "all" && <> {t("in")} <b>{t(speciality)}</b></>}
               </span>
               {anyFilter && (
-                <button type="button" className="pub-link-btn" onClick={clear}>Clear filters</button>
+                <button type="button" className="pub-link-btn" onClick={clear}>{t("Clear filters")}</button>
               )}
             </div>
           )}
@@ -140,18 +144,18 @@ const DoctorsPage = () => {
           {doctors !== null && filtered.length === 0 ? (
             <div className="pub-empty">
               <span className="pub-empty__icon"><Icon name="stethoscope" size={28} /></span>
-              <h2>{doctors.length ? "No doctor matches these filters" : "Doctor profiles will appear here soon"}</h2>
+              <h2>{doctors.length ? t("No doctor matches these filters") : t("Doctor profiles will appear here soon")}</h2>
               <p>
                 {doctors.length
-                  ? "Try another speciality or timing, or clear the filters."
-                  : "Call us and our front desk will help you find the right doctor."}
+                  ? t("Try another speciality or timing, or clear the filters.")
+                  : t("Call us and our front desk will help you find the right doctor.")}
               </p>
               <div className="d-flex gap-2 justify-content-center flex-wrap">
                 {anyFilter && doctors.length > 0 && (
-                  <button type="button" className="pub-btn pub-btn--ghost" onClick={clear}>Clear filters</button>
+                  <button type="button" className="pub-btn pub-btn--ghost" onClick={clear}>{t("Clear filters")}</button>
                 )}
                 {HOSPITAL.phone && (
-                  <a className="pub-btn pub-btn--primary" href={telHref(HOSPITAL.phone)}>Call {fmtPhone(HOSPITAL.phone)}</a>
+                  <a className="pub-btn pub-btn--primary" href={telHref(HOSPITAL.phone)}>{t("Call {phone}", { phone: fmtPhone(HOSPITAL.phone) })}</a>
                 )}
               </div>
             </div>
@@ -160,8 +164,8 @@ const DoctorsPage = () => {
           )}
 
           <p className="pub-note-line">
-            Not sure which doctor to see? <Link to="/specialities">Browse specialities</Link> or{" "}
-            <Link to="/contact">ask our front desk</Link>.
+            {t("Not sure which doctor to see?")} <Link to="/specialities">{t("Browse specialities")}</Link> {t("or")}{" "}
+            <Link to="/contact">{t("ask our front desk")}</Link>.
           </p>
         </div>
       </main>

@@ -3,9 +3,23 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import api from "../services/api";
 import { toast } from "react-toastify";
 import { labCategoryLabels } from "../utils/labCategories";
+import RxTemplateBar from "./RxTemplateBar";
+import { patientName, patientNote } from "../utils/patientLabel";
 
 const statusText = { ordered: "Ordered", sample_collected: "Sample collected", completed: "Result ready" };
 const statusColor = { ordered: "secondary", sample_collected: "info", completed: "success" };
+
+// Aaj ki date (IST) + n din, "YYYY-MM-DD"
+const todayPlus = (n) => {
+  const d = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const daysFromToday = (dateStr) => {
+  if (!dateStr) return undefined;
+  const diff = Math.round((new Date(dateStr + "T00:00:00Z") - new Date(todayPlus(0) + "T00:00:00Z")) / 86400000);
+  return diff >= 0 && diff <= 365 ? diff : undefined;
+};
 
 const ReportForm = ({ reportId }) => {
   const isEdit = !!reportId;
@@ -27,6 +41,13 @@ const ReportForm = ({ reportId }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // Prescription templates (doctor khud on/off karta hai)
+  const [rxEnabled, setRxEnabled] = useState(false);
+  const [rxRefresh, setRxRefresh] = useState(0);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplName, setTplName] = useState("");
+  const [tplSaving, setTplSaving] = useState(false);
+
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -40,7 +61,9 @@ const ReportForm = ({ reportId }) => {
         if (isEdit) {
           const { data: r } = await api.get(`/reports/doctor/${reportId}`);
           if (!alive) return;
-          setPatientLabel(`${r.patient?.name || "Patient"}${r.patient?.hospitalId ? ` (${r.patient.hospitalId})` : ""}`);
+          setPatientLabel(
+            `${patientName(r) || "Patient"}${patientNote(r) ? ` [${patientNote(r)}]` : ""}${r.patient?.hospitalId ? ` (${r.patient.hospitalId})` : ""}`
+          );
           setDiagnosis(r.diagnosis || "");
           setPrescription(r.prescription || "");
           setNotes(r.notes || "");
@@ -139,6 +162,79 @@ const ReportForm = ({ reportId }) => {
   const setLab = (key, patch) => setLabRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const removeLab = (key) => setLabRows((prev) => prev.filter((r) => r.key !== key));
 
+  const applyTemplate = (t) => {
+    const hasWork =
+      diagnosis.trim() || prescription.trim() || notes.trim() || medicines.some((m) => !m.locked) || labRows.some((r) => !r.locked);
+    if (hasWork && !window.confirm(`Apply "${t.name}"? Diagnosis and advice will be replaced. Medicines and tests will be added to the list.`)) {
+      return;
+    }
+    if (t.diagnosis) setDiagnosis(t.diagnosis);
+    if (t.prescription) setPrescription(t.prescription);
+    if (t.notes) setNotes(t.notes);
+    if (t.followUpDays !== undefined && t.followUpDays !== null) setFollowUpDate(todayPlus(t.followUpDays));
+
+    setMedicines((prev) => {
+      const next = [...prev];
+      for (const m of t.medicines || []) {
+        const id = m.medicine?._id;
+        if (!id || next.some((x) => !x.locked && x.medicine === id)) continue;
+        next.push({ key: `new-${id}`, medicine: id, name: m.medicine.name, quantity: m.quantity || 1, locked: false });
+      }
+      return next;
+    });
+    const usable = (t.labTests || []).filter((l) => l.test?._id && l.test.isActive !== false);
+    const skipped = (t.labTests || []).length - usable.length;
+    setLabRows((prev) => {
+      const next = [...prev];
+      for (const l of usable) {
+        const test = l.test;
+        if (next.some((r) => r.testId === test._id)) continue;
+        next.push({
+          key: `new-${test._id}`,
+          testId: test._id,
+          name: test.name,
+          category: test.category,
+          priority: l.priority || "routine",
+          instructions: l.instructions || "",
+          status: "ordered",
+          locked: false,
+        });
+      }
+      return next;
+    });
+    api.post(`/rx-templates/${t._id}/used`).catch(() => {});
+    toast.info(`"${t.name}" applied. Please check everything before saving.${skipped ? " Some lab tests are no longer offered and were skipped." : ""}`);
+  };
+
+  const saveAsTemplate = async (e) => {
+    e.preventDefault();
+    const name = tplName.trim();
+    if (!name) return toast.error("Give the template a name");
+    if (!diagnosis.trim() && !prescription.trim() && medicines.length === 0 && labRows.length === 0) {
+      return toast.error("Fill the diagnosis, advice, medicines or tests first");
+    }
+    setTplSaving(true);
+    try {
+      await api.post("/rx-templates", {
+        name,
+        diagnosis,
+        prescription,
+        notes,
+        followUpDays: daysFromToday(followUpDate),
+        medicines: medicines.map((m) => ({ medicine: m.medicine, quantity: Number(m.quantity) || 1 })),
+        labTests: labRows.map((r) => ({ test: r.testId, priority: r.priority, instructions: r.instructions })),
+      });
+      toast.success(`Template "${name}" saved`);
+      setTplOpen(false);
+      setTplName("");
+      setRxRefresh((n) => n + 1);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not save the template");
+    } finally {
+      setTplSaving(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!diagnosis.trim()) return toast.error("Diagnosis is required");
@@ -189,6 +285,8 @@ const ReportForm = ({ reportId }) => {
 
   return (
     <form onSubmit={handleSubmit} style={{ maxWidth: "760px" }}>
+      <RxTemplateBar onApply={applyTemplate} onEnabledChange={setRxEnabled} refreshKey={rxRefresh} />
+
       <div className="card shadow-sm p-4 mb-3">
         {isEdit ? (
           <div className="mb-3">
@@ -202,7 +300,8 @@ const ReportForm = ({ reportId }) => {
               <option value="">-- Select --</option>
               {available.map((a) => (
                 <option key={a._id} value={a._id}>
-                  {a.patient?.name}
+                  {patientName(a)}
+                  {patientNote(a) ? ` [${patientNote(a)}]` : ""}
                   {a.patient?.hospitalId ? ` (${a.patient.hospitalId})` : ""} — {new Date(a.date).toLocaleDateString()} ({a.timeSlot})
                 </option>
               ))}
@@ -329,6 +428,41 @@ const ReportForm = ({ reportId }) => {
           </div>
         ))}
       </div>
+
+      {rxEnabled && (
+        <div className="card shadow-sm p-3 mb-3">
+          {tplOpen ? (
+            <div className="d-flex gap-2 flex-wrap align-items-center">
+              <input
+                className="form-control"
+                style={{ maxWidth: "320px" }}
+                placeholder="Template name, e.g. Viral fever"
+                maxLength={60}
+                value={tplName}
+                autoFocus
+                onChange={(e) => setTplName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveAsTemplate(e);
+                  if (e.key === "Escape") setTplOpen(false);
+                }}
+              />
+              <button type="button" className="btn btn-primary" disabled={tplSaving} onClick={saveAsTemplate}>
+                {tplSaving ? "Saving..." : "Save template"}
+              </button>
+              <button type="button" className="btn btn-link" onClick={() => setTplOpen(false)}>
+                Cancel
+              </button>
+              <div className="small text-muted w-100">
+                Saves the diagnosis, advice, notes, medicines, lab tests and follow-up gap. Patient details are not saved.
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-outline-primary" onClick={() => setTplOpen(true)}>
+              💾 Save as template
+            </button>
+          )}
+        </div>
+      )}
 
       <button type="submit" className="btn btn-success w-100" disabled={saving}>
         {saving ? "Saving..." : isEdit ? "Update Report" : "Save Report"}

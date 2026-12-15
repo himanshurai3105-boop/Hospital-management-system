@@ -3,6 +3,8 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getHomeLink } from "../utils/homeRoute";
 import api from "../services/api";
+import { useLang } from "../i18n/LangContext";
+import LangToggle from "../i18n/LangToggle";
 
 // Har role ka menu: seedha link ya group (children ke saath). badgeKey = ginti dikhane ke liye
 const MENUS = {
@@ -20,6 +22,8 @@ const MENUS = {
     {
       label: "Health Records",
       children: [
+        { label: "Health Timeline", to: "/patient/health-records" },
+        { label: "My Family", to: "/patient/family" },
         { label: "My Reports", to: "/patient/reports" },
         { label: "Medicine History", to: "/patient/medicine-history" },
         { label: "My Checkups", to: "/patient/checkups" },
@@ -63,6 +67,7 @@ const MENUS = {
       children: [
         { label: "Add Report", to: "/doctor/add-report" },
         { label: "My Reports", to: "/doctor/reports" },
+        { label: "Rx Templates", to: "/doctor/templates" },
         { label: "Schedule Checkup", to: "/doctor/schedule-checkup" },
         { label: "Checkups", to: "/doctor/checkups" },
       ],
@@ -154,6 +159,9 @@ const NavGroup = ({ item, openKey, setOpenKey }) => {
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const { t } = useLang();
+  // Hindi sirf patient ke menu ke liye (staff/doctor/admin ki screens English mein hain)
+  const tr = user?.role === "patient" ? t : (x) => x;
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [openKey, setOpenKey] = useState(null);
@@ -212,9 +220,14 @@ const Navbar = () => {
     const badgeFor = (item) => (item.badgeKey === "queries" ? newQueries : item.badgeKey === "leaves" ? pendingLeaves : 0);
 
   const home = getHomeLink(user);
-    const items =
+  const rawItems =
     MENUS[user?.role] ||
     (user ? [{ label: "Dashboard", to: home }, ...(["receptionist", "staff"].includes(user.role) ? [{ label: "My Leave", to: "/my-leave" }] : [])] : []);
+  const items = rawItems.map((i) => ({
+    ...i,
+    label: tr(i.label),
+    children: i.children?.map((c) => ({ ...c, label: tr(c.label) })),
+  }));
 
   return (
     <nav className="app-nav" ref={ref}>
@@ -252,8 +265,9 @@ const Navbar = () => {
           <div className="app-nav__user">
             {user ? (
               <>
-                <NavLink to="/profile" className={linkCls}>My Profile</NavLink>
-                <button className="btn btn-light btn-sm" onClick={logout}>Logout</button>
+                {user.role === "patient" && <LangToggle className="lang-toggle--nav" />}
+                <NavLink to="/profile" className={linkCls}>{tr("My Profile")}</NavLink>
+                <button className="btn btn-light btn-sm" onClick={logout}>{tr("Logout")}</button>
               </>
             ) : (
               <Link className="btn btn-light btn-sm" to="/login">Login</Link>

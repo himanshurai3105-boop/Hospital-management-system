@@ -5,6 +5,7 @@ const LabTest = require("../models/LabTest");
 const Appointment = require("../models/Appointment");
 const S = require("../utils/slotTime");
 const { streamLabPdf } = require("../utils/labPdf");
+const { asPatient } = require("../utils/family");
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
@@ -136,7 +137,7 @@ exports.getQueue = async (req, res) => {
       pipeline.push({
         $match: {
           $or: [
-            { "p.name": rx }, { "p.hospitalId": rx }, { "d.name": rx }, { "d.hospitalId": rx },
+            { "p.name": rx }, { "forMember.name": rx }, { "p.hospitalId": rx }, { "d.name": rx }, { "d.hospitalId": rx },
             { testName: rx }, { sampleId: rx },
           ],
         },
@@ -149,6 +150,7 @@ exports.getQueue = async (req, res) => {
           testName: 1, priority: 1, instructions: 1, status: 1, sampleId: 1, createdAt: 1,
           submittedAt: "$result.submittedAt",
           patient: { name: "$p.name", hospitalId: "$p.hospitalId", age: "$p.age", gender: "$p.gender" },
+          forMember: 1,
           doctor: { name: "$d.name", hospitalId: "$d.hospitalId" },
         },
       },
@@ -157,7 +159,7 @@ exports.getQueue = async (req, res) => {
 
     const [out] = await LabOrder.aggregate(pipeline);
     const total = out.total[0]?.n || 0;
-    res.json({ orders: out.data, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+    res.json({ orders: out.data.map(asPatient), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   } catch (error) {
     sendError(res, error, "Could not load lab queue");
   }
@@ -174,7 +176,7 @@ exports.getOrder = async (req, res) => {
       .lean();
     if (!order) throw fail(404, "Order not found");
     const test = await LabTest.findById(order.test).select("parameters").lean();
-    res.json({ ...order, parameters: test?.parameters || [] });
+    res.json({ ...asPatient(order), parameters: test?.parameters || [] });
   } catch (error) {
     sendError(res, error, "Could not load order");
   }
@@ -302,7 +304,7 @@ exports.getPdf = async (req, res) => {
     if (!order || order.status !== "completed" || !(await canView(req.user, order))) {
       throw fail(404, "Report not found");
     }
-    streamLabPdf(res, order);
+    streamLabPdf(res, asPatient(order));
   } catch (error) {
     if (res.headersSent) return res.end();
     sendError(res, error, "Could not generate the report");

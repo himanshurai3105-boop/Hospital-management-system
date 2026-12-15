@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { HOSPITAL } from "../../config/hospitalInfo";
 import { drName } from "../../utils/publicLinks";
+import { useLang } from "../../i18n/LangContext";
 
 // Home page ka asli, chalta hua token board (wahi data jo hospital ki TV par dikhta hai).
 // Patient ka naam kabhi nahi, sirf doctor aur token number.
 const MAX_ROWS = 4;
 
 const LiveBoard = () => {
+  const { t } = useLang();
   const [rows, setRows] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const prev = useRef({});
@@ -51,7 +53,7 @@ const LiveBoard = () => {
       <div className="pub-board__top">
         <span className="pub-board__title">
           <span className="pub-live-dot" aria-hidden="true" />
-          Live at {HOSPITAL.name.split(" ")[0]} right now
+          {t("Live at {name} right now", { name: HOSPITAL.name.split(" ")[0] })}
         </span>
         <span className="pub-board__clock">
           {now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })}
@@ -60,12 +62,12 @@ const LiveBoard = () => {
 
       {rows === null ? (
         <div className="pub-board__empty">
-          <p>Checking the queue…</p>
+          <p>{t("Checking the queue…")}</p>
         </div>
       ) : rows.length === 0 ? (
         <div className="pub-board__empty">
-          <b>No OPD queue running right now</b>
-          <p>{opdHours ? `${opdHours[0]}: ${opdHours[1]}. Book your token ahead and track it here.` : "Book your token ahead and track it here."}</p>
+          <b>{t("No OPD queue running right now")}</b>
+          <p>{opdHours ? `${t(opdHours[0])}: ${t(opdHours[1])}. ` : ""}{t("Book your token ahead and track it here.")}</p>
         </div>
       ) : (
         rows.map((d) => (
@@ -73,11 +75,11 @@ const LiveBoard = () => {
             <div className="pub-board__doc">
               <b>{drName(d.name)}</b>
               <span>
-                {d.specialization}, {d.waiting} waiting
+                {t(d.specialization)}, {t("{n} waiting", { n: d.waiting })}
               </span>
             </div>
             <div className="pub-board__token">
-              <small>Now serving</small>
+              <small>{t("Now serving")}</small>
               <strong key={`${d.id}-${d.nowServing}`} className={changed[d.id] ? "is-new" : ""}>
                 #{d.nowServing}
               </strong>
@@ -87,8 +89,8 @@ const LiveBoard = () => {
       )}
 
       <div className="pub-board__foot">
-        <span>Updates every 15 seconds</span>
-        <Link to="/queue-display">Full queue board</Link>
+        <span>{t("Updates every 15 seconds")}</span>
+        <Link to="/queue-display">{t("Full queue board")}</Link>
       </div>
     </div>
   );

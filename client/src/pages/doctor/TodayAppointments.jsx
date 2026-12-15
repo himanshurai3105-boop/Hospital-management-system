@@ -5,6 +5,7 @@ import Navbar from "../../components/Navbar";
 import DashboardHero from "../../components/DashboardHero";
 import TileGrid from "../../components/TileGrid";
 import { DOCTOR_TILES } from "../../utils/dashboardTiles";
+import { patientName, patientNote } from "../../utils/patientLabel";
 
 
 const statusColors = {
@@ -114,7 +115,10 @@ const TodayAppointments = () => {
               <tbody>
                 {appointments.map((appt) => (
                   <tr key={appt._id}>
-                    <td>{appt.patient?.name || "N/A"}</td>
+                    <td>
+                      {patientName(appt) || "N/A"}
+                      {patientNote(appt) && <div className="small text-muted">{patientNote(appt)}</div>}
+                    </td>
                     <td>{appt.patient?.phone || "N/A"}</td>
                     <td>{appt.timeSlot}</td>
                     <td>{appt.reason || "-"}</td>

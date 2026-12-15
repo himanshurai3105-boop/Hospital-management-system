@@ -50,6 +50,8 @@ const userSchema = new mongoose.Schema(
     bookingType: { type: String, enum: ["scheduled", "queue"], default: "queue" },
     availableDays: [{ type: String }],
     availableTime: { type: String },
+    // Doctor khud on/off karta hai: report form mein prescription templates dikhein ya nahi
+    rxTemplatesEnabled: { type: Boolean, default: false },
 
     // Forgot password ke liye (pehle ye fields schema mein nahi the, isliye reset link kabhi kaam nahi karta tha)
     passwordResetToken: { type: String, select: false },

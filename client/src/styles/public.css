@@ -46,6 +46,7 @@
 .pub-emergency a { color: #fff; font-weight: 700; text-decoration: none; }
 .pub-emergency a:hover { text-decoration: underline; }
 .pub-emergency__hours { opacity: .9; }
+.pub-emergency__right { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
 .pub-nav { position: sticky; top: 0; z-index: 1030; background: rgba(255,255,255,.96); backdrop-filter: saturate(160%) blur(8px); border-bottom: 1px solid var(--pub-line); font-family: "Poppins", sans-serif; }
 .pub-nav__bar { display: flex; align-items: center; gap: 24px; min-height: 68px; }
@@ -429,3 +430,12 @@
   .pub-doc__card, .pub-doc__card::before, .pub-doc__arrow, .pub-about-photo__frame, .pub-about-photo__img img { transition: none; }
   .pub-doc:hover .pub-doc__card { transform: none; }
 }
+
+/* ---------- Hindi ---------- */
+/* Plus Jakarta Sans mein Devanagari nahi hai; Poppins mein hai, isliye Hindi mein headings bhi Poppins */
+html[lang="hi"] .pub { --pub-display: "Poppins", "Nirmala UI", "Noto Sans Devanagari", sans-serif; }
+html[lang="hi"] .pub h1, html[lang="hi"] .pub h2, html[lang="hi"] .pub h3 { letter-spacing: 0; line-height: 1.35; }
+html[lang="hi"] .pub p { line-height: 1.75; }
+html[lang="hi"] .pub-hero h1 { font-size: clamp(2rem, 3.8vw, 3rem); font-weight: 600; }
+html[lang="hi"] .pub-about-hero h1 { font-size: clamp(2rem, 3.6vw, 2.9rem); font-weight: 600; }
+html[lang="hi"] .pub-pagehead h1 { font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 600; }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
+import ForBadge from "../../components/ForBadge";
 
 const MyQueue = () => {
   const [items, setItems] = useState([]);
@@ -76,6 +77,7 @@ const MyQueue = () => {
             <div className="d-flex justify-content-between">
               <div>
                 <h5 className="mb-0">Dr. {a.doctor.name}</h5>
+                <ForBadge item={a} className="d-inline-block my-1" />
                 <small className="text-muted">{a.doctor.specialization} · Booking No. {a.bookingNo}</small>
               </div>
               <span className={`badge align-self-start bg-${a.queueStatus === "confirmed" ? "success" : "warning text-dark"}`}>

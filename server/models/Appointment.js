@@ -28,6 +28,20 @@ const appointmentSchema = new mongoose.Schema(
     amountPaid: { type: Number },
     refundAmount: { type: Number },
     turnNotified: { type: Boolean, default: false }, // "aapki baari aane wali hai" message gaya ya nahi
+    // Booking ghar ke kisi member ke liye hui ho to uski jaankari (naam badle to bhi purana record sahi rahe)
+    forMember: {
+      type: new mongoose.Schema(
+        {
+          member: { type: mongoose.Schema.Types.ObjectId, ref: "FamilyMember" },
+          name: String,
+          relation: String,
+          age: Number,
+          gender: String,
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true }
   );

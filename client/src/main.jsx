@@ -5,12 +5,15 @@ import './index.css'
 import App from './App.jsx'
 import "./theme.css";
 import { startStackTables } from "./utils/stackTables";
+import { LangProvider } from "./i18n/LangContext";
 
 startStackTables();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <LangProvider>
+      <App />
+    </LangProvider>
   </StrictMode>,
 )
 

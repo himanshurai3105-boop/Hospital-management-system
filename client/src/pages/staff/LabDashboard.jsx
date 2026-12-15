@@ -7,6 +7,7 @@ import { labCategoryLabels } from "../../utils/labCategories";
 import { openLabPdf } from "../../utils/labPdf";
 import DashboardHero from "../../components/DashboardHero";
 import { flagFor, rangeText, flagClass, flagText } from "../../utils/labFlags";
+import { relationLabel } from "../../utils/patientLabel";
 
 const fmt = (d) =>
   d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-";
@@ -72,6 +73,7 @@ const ResultPanel = ({ orderId, mode, onClose, onDone }) => {
           <h5 className="mb-0">{mode === "amend" ? "Amend result" : "Enter result"}: {order.testName}</h5>
           <small className="text-muted">
             {order.patient?.name} ({order.patient?.hospitalId}) · {order.patient?.age ?? "-"} yrs · {order.patient?.gender || "-"}
+            {order.patient?.accountName && ` · ${relationLabel(order.patient.relation)} of ${order.patient.accountName}`}
             {" · "}Ordered by {order.doctor?.name}
             {order.sampleId && ` · Sample ${order.sampleId}`}
           </small>
@@ -269,6 +271,9 @@ const LabDashboard = () => {
                 <tr key={o._id} className={o.priority === "urgent" ? "table-danger" : ""}>
                   <td>
                     <strong>{o.patient?.name}</strong>
+                    {o.patient?.accountName && (
+                      <div className="small text-muted">{relationLabel(o.patient.relation)} of {o.patient.accountName}</div>
+                    )}
                     <div className="small text-muted">
                       {o.patient?.hospitalId} · {o.patient?.age ?? "-"} yrs · {o.patient?.gender || "-"}
                     </div>

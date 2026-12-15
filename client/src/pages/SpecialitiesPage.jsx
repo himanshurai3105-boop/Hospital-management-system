@@ -7,11 +7,13 @@ import Icon from "../components/public/Icon";
 import { useAuth } from "../context/AuthContext";
 import { bookLink } from "../utils/publicLinks";
 import { getHomeLink } from "../utils/homeRoute";
+import { useLang } from "../i18n/LangContext";
 
 // Har speciality ka card us speciality ke doctors (Doctors page) par le jaata hai
 const SpecialitiesPage = () => {
   const { user, loading } = useAuth();
   const staff = !loading && user && user.role !== "patient";
+  const { t } = useLang();
   const [query, setQuery] = useState("");
 
   return (
@@ -20,11 +22,10 @@ const SpecialitiesPage = () => {
 
       <header className="pub-pagehead">
         <div className="container">
-          <div className="pub-crumbs"><Link to="/">Home</Link> / Specialities</div>
-          <h1>Our specialities</h1>
+          <div className="pub-crumbs"><Link to="/">{t("Home")}</Link> / {t("Specialities")}</div>
+          <h1>{t("Our specialities")}</h1>
           <p>
-            Choose a speciality to see its doctors, their timings and fees. Some departments take same-day tokens, others
-            see you at a booked date and time.
+            {t("Choose a speciality to see its doctors, their timings and fees. Some departments take same-day tokens, others see you at a booked date and time.")}
           </p>
         </div>
       </header>
@@ -37,10 +38,10 @@ const SpecialitiesPage = () => {
                 <Icon name="stethoscope" size={20} />
                 <input
                   type="search"
-                  placeholder="Search a speciality or problem (for example: heart, skin, child, bones)"
+                  placeholder={t("Search a speciality or problem (for example: heart, skin, child, bones)")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  aria-label="Search specialities"
+                  aria-label={t("Search specialities")}
                 />
               </label>
             </div>
@@ -52,11 +53,11 @@ const SpecialitiesPage = () => {
           <div className="container">
             <div className="pub-cta">
               <div>
-                <h2>Not sure where to start?</h2>
-                <p>Book a General Medicine token. The doctor will guide you to the right specialist if needed.</p>
+                <h2>{t("Not sure where to start?")}</h2>
+                <p>{t("Book a General Medicine token. The doctor will guide you to the right specialist if needed.")}</p>
               </div>
               <Link to={staff ? getHomeLink(user) : bookLink(user, "daily")} className="pub-btn pub-btn--light">
-                {staff ? "Go to my dashboard" : "Book an OPD token"}
+                {staff ? t("Go to my dashboard") : t("Book an OPD token")}
               </Link>
             </div>
           </div>
