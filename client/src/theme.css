@@ -502,7 +502,9 @@ body { background: #f3f7f8; }
 .auth-back { display: inline-flex; align-items: center; gap: 6px; color: #536779; text-decoration: none; font-size: .9rem; margin-bottom: 1rem; align-self: center; }
 .auth-back:hover { color: var(--brand); }
 @media (max-width: 991.98px) {
-  .auth-main { background: linear-gradient(180deg, #dff1f0, #f3f7f8 45%); }
+  .auth-shell { grid-template-columns: 1fr; }
+  .auth-aside { display: none; }
+  .auth-main { width: 100%; min-height: 100vh; background: linear-gradient(180deg, #dff1f0, #f3f7f8 45%); }
   .auth-mobile-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); }
 }
 
