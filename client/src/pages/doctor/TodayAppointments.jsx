@@ -6,6 +6,7 @@ import DashboardHero from "../../components/DashboardHero";
 import TileGrid from "../../components/TileGrid";
 import { DOCTOR_TILES } from "../../utils/dashboardTiles";
 import { patientName, patientNote } from "../../utils/patientLabel";
+import AttendanceCard from "../../components/AttendanceCard";
 
 
 const statusColors = {
@@ -61,6 +62,7 @@ const TodayAppointments = () => {
       <Navbar />
       <div className="container mt-4">
         <DashboardHero icon="👨‍⚕️" title="Doctor Desk" subtitle="Your patients, reports and schedule." />
+        <AttendanceCard />
       <TileGrid tiles={DOCTOR_TILES} />
       <div className="mb-4" />
               <div className="d-flex justify-content-between align-items-center mb-4">

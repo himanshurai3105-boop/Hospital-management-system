@@ -6,6 +6,7 @@ const { leaveOn, leavesInRange, idsOnLeave, describe } = require("../utils/leave
 const { signatureOk, paymentAlreadyUsed, verifyPayment } = require("../utils/payments");
 const { notifyBooking } = require("../utils/notify");
 const { resolveMember, personFilter } = require("../utils/family");
+const { onlineFee } = require("../utils/pricing");
 
 const ACTIVE = { $nin: ["cancelled"] };
 
@@ -191,7 +192,7 @@ exports.bookWithPayment = async (req, res) => {
     try {
       await verifyPayment({
         orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature,
-        expectedRupees: v.doctor.fees || 0,
+        expectedRupees: onlineFee(v.doctor.fees),
       });
     } catch (e) {
       if (e.refundable) {
@@ -215,7 +216,7 @@ exports.bookWithPayment = async (req, res) => {
         paymentMethod: "online",
         razorpayOrderId: razorpay_order_id,
         razorpayPaymentId: razorpay_payment_id,
-        amountPaid: v.doctor.fees || 0,
+        amountPaid: onlineFee(v.doctor.fees),
         forMember: v.who.snapshot,
       });
       notifyBooking(appt);
@@ -232,5 +233,40 @@ exports.bookWithPayment = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Booking failed. Contact support if money was deducted." });
+  }
+};
+
+// ---------- POST /scheduled/book-pay-at-hospital  (abhi slot, poori fees hospital counter par) ----------
+exports.bookPayAtHospital = async (req, res) => {
+  try {
+    const { doctorId, date, timeSlot, reason, familyMemberId } = req.body || {};
+    const blocked = await require("./queueBookingController").payLaterBlocked(req.user._id);
+    if (blocked) return res.status(409).json({ message: blocked });
+
+    const v = await validateBooking({ patientId: req.user._id, doctorId, date, timeSlot, memberId: familyMemberId });
+    if (v.message) return res.status(v.status).json({ message: v.message });
+    try {
+      const appt = await Appointment.create({
+        patient: req.user._id,
+        doctor: v.doctor._id,
+        date: S.toDbDate(date),
+        timeSlot,
+        reason: reason ? String(reason).slice(0, 500) : undefined,
+        status: "confirmed",
+        bookingType: "scheduled",
+        paymentStatus: "unpaid",
+        paymentMethod: "cash",
+        amountPaid: 0,
+        forMember: v.who.snapshot,
+      });
+      notifyBooking(appt);
+      return res.status(201).json({ ...appt.toObject(), amountDue: v.doctor.fees || 0 });
+    } catch (e) {
+      if (e.code === 11000) return res.status(409).json({ message: "This slot was just booked by someone else. Please pick another." });
+      throw e;
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Booking failed. Please try again." });
   }
 };

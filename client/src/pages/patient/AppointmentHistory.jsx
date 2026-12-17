@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
 import QueueModal from "../../components/QueueModal";
 import ForBadge from "../../components/ForBadge";
+import { useOnlineDiscount, onlineFee, discountFor, payWithRazorpay } from "../../utils/pricing";
 
 const statusColors = {
   pending: "secondary",
@@ -18,6 +19,24 @@ const AppointmentHistory = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [queueAppointmentId, setQueueAppointmentId] = useState(null);
+  const [payingId, setPayingId] = useState(null);
+  const discount = useOnlineDiscount();
+
+  // Hospital par dene wali booking: chahe to ab online de do (chhoot ke saath)
+  const payNow = async (appt) => {
+    const amount = onlineFee(appt.doctor?.fees || 0, discount);
+    setPayingId(appt._id);
+    try {
+      const r = await payWithRazorpay({ amount, description: `Consultation with Dr. ${appt.doctor?.name || ""}` });
+      await api.post("/payments/verify/appointment", { appointmentId: appt._id, ...r });
+      toast.success("Payment done. Your visit is fully paid.");
+      fetchHistory();
+    } catch (error) {
+      if (!error.dismissed) toast.error(error.response?.data?.message || error.message || "Payment failed");
+    } finally {
+      setPayingId(null);
+    }
+  };
 
   const fetchHistory = async () => {
     try {
@@ -103,6 +122,20 @@ const AppointmentHistory = () => {
                         )
                       ) : appt.paymentStatus === "paid" ? (
                         <span className="badge bg-success">Paid</span>
+                      ) : appt.paymentMethod === "cash" && appt.status === "confirmed" ? (
+                        <>
+                          <span className="badge bg-warning text-dark">Pay ₹{appt.doctor?.fees || 0} at hospital</span>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary d-block mt-1"
+                            disabled={payingId === appt._id}
+                            onClick={() => payNow(appt)}
+                          >
+                            {payingId === appt._id
+                              ? "Opening..."
+                              : `Pay online ₹${onlineFee(appt.doctor?.fees || 0, discount)}${discountFor(appt.doctor?.fees || 0, discount) ? ` (save ₹${discountFor(appt.doctor?.fees || 0, discount)})` : ""}`}
+                          </button>
+                        </>
                       ) : (
                         <span className="badge bg-secondary">Payment Pending</span>
                       )}

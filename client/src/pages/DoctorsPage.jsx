@@ -37,7 +37,7 @@ const DoctorsPage = () => {
   const { t } = useLang();
   const [params, setParams] = useSearchParams();
   const speciality = params.get("speciality") || "all";
-  const [term, setTerm] = useState("");
+  const [term, setTerm] = useState(params.get("q") || ""); // Home ki search se aaya shabd
   const [shift, setShift] = useState("all");
   const [type, setType] = useState("all");
 

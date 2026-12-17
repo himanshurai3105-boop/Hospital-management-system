@@ -61,7 +61,7 @@ const MyRoomBookings = () => {
             toast.error("Payment verification failed");
           }
         },
-        theme: { color: "#0d6efd" },
+        theme: { color: "#0b7f7a" },
         method: { netbanking: true, card: true, upi: true, wallet: true, paylater: true },
       };
 

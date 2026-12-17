@@ -211,14 +211,38 @@ exports.verifyReceptionistPayment = async (req, res) => {
   }
 };
 
+// @route PUT /api/receptionist/appointments/:id/collect-cash
+// @desc  Patient ne online booking ki thi "hospital par paisa dunga" wali: counter par poori fees li
+exports.collectCash = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Appointment not found" });
+    const a = await Appointment.findById(req.params.id).populate("doctor", "fees name");
+    if (!a) return res.status(404).json({ message: "Appointment not found" });
+    if (a.paymentStatus !== "unpaid" || a.paymentMethod !== "cash" || !["confirmed", "completed"].includes(a.status)) {
+      return res.status(409).json({ message: "This visit has no fee to collect" });
+    }
+    const fee = a.doctor?.fees || 0;
+    // Do log ek saath dabaayein to bhi ek hi baar paisa judta hai
+    const saved = await Appointment.findOneAndUpdate(
+      { _id: a._id, paymentStatus: "unpaid" },
+      { $set: { paymentStatus: "paid", amountPaid: fee } },
+      { new: true }
+    );
+    if (!saved) return res.status(409).json({ message: "Already marked as paid" });
+    res.json({ message: `₹${fee} collected`, appointment: saved });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Could not update the payment" });
+  }
+};
+
 // @route GET /api/receptionist/appointments/today
 // @desc  Receptionist - view all of today's appointments across all doctors
 exports.getTodayAllAppointments = async (req, res) => {
   try {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
+    // Server UTC me chalta hai; "aaj" hamesha India (IST) ke hisaab se
+    const { start: startOfDay, end: dayEnd } = S.dayRange(S.getTodayStr());
+    const endOfDay = new Date(dayEnd.getTime() - 1);
 
     const appointments = await Appointment.find({ date: { $gte: startOfDay, $lte: endOfDay } })
       .populate("patient", "name hospitalId phone")

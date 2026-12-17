@@ -8,6 +8,7 @@ import { openLabPdf } from "../../utils/labPdf";
 import DashboardHero from "../../components/DashboardHero";
 import { flagFor, rangeText, flagClass, flagText } from "../../utils/labFlags";
 import { relationLabel } from "../../utils/patientLabel";
+import AttendanceCard from "../../components/AttendanceCard";
 
 const fmt = (d) =>
   d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-";
@@ -207,6 +208,7 @@ const LabDashboard = () => {
           title="Lab Dashboard"
           subtitle={`${user?.name} · ${labCategoryLabels[user?.labSpecialization] || "Lab"}`}
         />
+                      <AttendanceCard />
         {panel && (
           <ResultPanel
             key={`${panel.id}-${panel.mode}`}

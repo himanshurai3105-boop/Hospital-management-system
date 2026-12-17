@@ -79,7 +79,13 @@ exports.getAllDoctorsAdmin = async (req, res) => {
 
 exports.addDoctor = async (req, res) => {
   try {
-    const { name, email, password, phone, specialization, experience, fees, availableDays, availableTime, shiftType } = req.body;
+    const { name, email, password, phone, specialization, experience, fees, shiftType } = req.body;
+    let profile;
+    try {
+      profile = require("../utils/doctorProfile").cleanDoctorProfile(req.body);
+    } catch (e) {
+      return res.status(e.status || 400).json({ message: e.message });
+    }
 
     const userExists = await User.findOne({ email: String(email || "").trim().toLowerCase() });
     if (userExists) {
@@ -123,8 +129,7 @@ exports.addDoctor = async (req, res) => {
       experience,
       fees: finalFees,
       shiftType: finalShiftType,
-      availableDays,
-      availableTime,
+      ...profile,
     });
 
     res.status(201).json({
@@ -148,20 +153,16 @@ exports.editDoctor = async (req, res) => {
       return res.status(404).json({ message: "Doctor not found" });
     }
 
-    const allowedFields = [
-      "name",
-      "phone",
-      "specialization",
-      "experience",
-      "fees",
-      "shiftType",
-      "availableDays",
-      "availableTime",
-    ];
+    const allowedFields = ["name", "phone", "specialization", "experience", "fees", "shiftType"];
 
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) doctor[field] = req.body[field];
     });
+    try {
+      Object.assign(doctor, require("../utils/doctorProfile").cleanDoctorProfile(req.body));
+    } catch (e) {
+      return res.status(e.status || 400).json({ message: e.message });
+    }
 
     await doctor.save();
     res.json(doctor);
@@ -265,12 +266,14 @@ exports.getPatientFullRecord = async (req, res) => {
       .populate("equipment", "name type costPerUse")
       .sort({ scheduledDate: -1 });
 
+    // Aaj ki shuruaat India (IST) ke hisaab se
+    const todayStart = require("../utils/slotTime").dayRange(require("../utils/slotTime").getTodayStr()).start;
     const nextAppointment = appointments
-      .filter((a) => ["confirmed", "waiting", "pending"].includes(a.status) && new Date(a.date) >= new Date().setHours(0, 0, 0, 0))
+      .filter((a) => ["confirmed", "waiting", "pending"].includes(a.status) && new Date(a.date) >= todayStart)
       .sort((a, b) => new Date(a.date) - new Date(b.date))[0] || null;
 
     const nextCheckup = checkups
-      .filter((c) => c.status === "scheduled" && new Date(c.scheduledDate) >= new Date().setHours(0, 0, 0, 0))
+      .filter((c) => c.status === "scheduled" && new Date(c.scheduledDate) >= todayStart)
       .sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate))[0] || null;
 
     const totalFeesPaid = appointments

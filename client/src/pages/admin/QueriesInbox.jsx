@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
 import api from "../../services/api";
 import Navbar from "../../components/Navbar";
+import { TOPICS, TOPIC_LABEL } from "../../utils/queryTopics";
 
 const STATUS = {
   new: { label: "New", color: "danger" },
@@ -44,7 +45,10 @@ const QueryCard = ({ item, onSaved }) => {
             {item.reference} · {item.source === "faq" ? "FAQ page" : "Contact page"} · {fmt(item.createdAt)}
           </small>
         </div>
-        <span className={`badge bg-${st.color} align-self-start`}>{st.label}</span>
+        <span className="align-self-start">
+          {item.topic && item.topic !== "other" && <span className="badge bg-light text-dark border me-1">{TOPIC_LABEL[item.topic]}</span>}
+          <span className={`badge bg-${st.color}`}>{st.label}</span>
+        </span>
       </div>
 
       <p className="mt-2 mb-2" style={{ whiteSpace: "pre-wrap" }}>{item.message}</p>
@@ -55,8 +59,13 @@ const QueryCard = ({ item, onSaved }) => {
 
       {item.reply && !open && (
         <div className="alert alert-light border small mb-2">
-          <strong>Reply</strong> ({item.repliedBy?.name || "Admin"}, {fmt(item.repliedAt)}):<br />
+          <strong>Reply</strong> ({item.repliedBy?.name || "Front desk"}, {fmt(item.repliedAt)}):<br />
           <span style={{ whiteSpace: "pre-wrap" }}>{item.reply}</span>
+          <div className="mt-1 text-muted">
+            Sent by:{" "}
+            {[item.replySent?.email && "email", item.replySent?.whatsapp && "WhatsApp", item.user && "their account (My queries)"].filter(Boolean).join(", ") ||
+              "not sent automatically. Please call or email the patient."}
+          </div>
         </div>
       )}
 
@@ -87,20 +96,21 @@ const QueryCard = ({ item, onSaved }) => {
 
 const QueriesInbox = () => {
   const [tab, setTab] = useState("new");
+  const [topic, setTopic] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ items: [], total: 0, pages: 1, counts: {} });
 
-  useEffect(() => setPage(1), [tab, q]);
+  useEffect(() => setPage(1), [tab, q, topic]);
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get("/inquiries", { params: { status: tab === "all" ? undefined : tab, q: q.trim() || undefined, page } });
+      const res = await api.get("/inquiries", { params: { status: tab === "all" ? undefined : tab, topic: topic || undefined, q: q.trim() || undefined, page } });
       setData(res.data);
     } catch (e) {
       toast.error(e.response?.data?.message || "Could not load queries");
     }
-  }, [tab, q, page]);
+  }, [tab, topic, q, page]);
 
   useEffect(() => {
     const t = setTimeout(load, 350);
@@ -115,7 +125,11 @@ const QueriesInbox = () => {
     <>
       <Navbar />
       <div className="container mt-4 mb-5">
-        <h3 className="mb-3">Patient Queries</h3>
+        <h3 className="mb-1">Patient Queries</h3>
+        <p className="text-muted small mb-3">
+          Messages from the Contact and FAQ pages. The front desk and admin can both reply here. Your reply goes to the patient by
+          email (and WhatsApp, if set up), and shows in their account if they were logged in.
+        </p>
 
         <div className="card p-3 mb-3 shadow-sm">
           <div className="faq-cats mb-2">
@@ -125,7 +139,13 @@ const QueriesInbox = () => {
               </button>
             ))}
           </div>
-          <input className="form-control" placeholder="🔍 Name, email, phone, subject or reference" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="d-flex flex-wrap gap-2">
+            <select className="form-select" style={{ maxWidth: 260 }} value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Topic">
+              <option value="">All topics</option>
+              {TOPICS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <input className="form-control flex-grow-1" style={{ minWidth: 220, width: "auto" }} placeholder="🔍 Name, email, phone, subject or reference" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
         </div>
 
         {data.items.length === 0 && <p className="text-muted">No queries here.</p>}

@@ -13,8 +13,16 @@ const TYPES = [
   ["visit", "Visits"],
   ["prescription", "Prescriptions"],
   ["lab", "Lab results"],
+  ["checkup", "Check-ups"],
 ];
-const ICON = { visit: "🩺", prescription: "📝", lab: "🧪" };
+const ICON = { visit: "🩺", prescription: "📝", lab: "🧪", checkup: "🫀" };
+const CHECKUP_STATUS = {
+  booked: ["Booked", "primary"],
+  sample_collected: ["Sample collected", "info"],
+  completed: ["Completed", "success"],
+  cancelled: ["Cancelled", "secondary"],
+  no_show: ["Missed", "warning"],
+};
 const STATUS_CLASS = { confirmed: "info", waiting: "warning", completed: "success", cancelled: "secondary", pending: "secondary" };
 // "40 – 60", sirf upar ki seema ho to "≤ 200", sirf neeche ki to "≥ 40"
 const rangeOf = (v) => {
@@ -196,12 +204,24 @@ const HealthRecords = () => {
                       <div className="hr-item__head">
                         <div>
                           <div className="hr-item__kind">
-                            {e.type === "visit" ? t("Visit") : e.type === "prescription" ? t("Prescription") : t("Lab test")}
+                            {e.type === "visit"
+                              ? t("Visit")
+                              : e.type === "prescription"
+                                ? t("Prescription")
+                                : e.type === "checkup"
+                                  ? t("Health check-up")
+                                  : t("Lab test")}
                             <span className="text-muted"> · {fmtDay(e.at)}</span>
                           </div>
                           <h6 className="mb-0">
-                            {e.type === "lab" ? e.testName : e.doctor ? `Dr. ${e.doctor.name}` : t("Doctor")}
-                            {e.type !== "lab" && e.doctor?.specialization && (
+                            {e.type === "lab"
+                              ? e.testName
+                              : e.type === "checkup"
+                                ? t(e.packageName)
+                                : e.doctor
+                                  ? `Dr. ${e.doctor.name}`
+                                  : t("Doctor")}
+                            {e.type !== "lab" && e.type !== "checkup" && e.doctor?.specialization && (
                               <span className="text-muted fw-normal"> · {t(e.doctor.specialization)}</span>
                             )}
                           </h6>
@@ -216,6 +236,17 @@ const HealthRecords = () => {
                           {e.amountPaid > 0 && ` · ₹${e.amountPaid}`}
                           {e.refundAmount > 0 && ` · ${t("₹{n} refunded", { n: e.refundAmount })}`}
                           {e.reason && <div className="text-muted mt-1">{t("Reason")}: {e.reason}</div>}
+                        </div>
+                      )}
+
+                      {e.type === "checkup" && (
+                        <div className="small mt-2">
+                          <span className={`badge bg-${(CHECKUP_STATUS[e.status] || [])[1] || "secondary"} me-2`}>
+                            {t((CHECKUP_STATUS[e.status] || [e.status])[0])}
+                          </span>
+                          {t("{n} tests included", { n: e.testCount })}
+                          {e.amountPaid > 0 && ` · ₹${e.amountPaid}`}
+                          {e.refundAmount > 0 && ` · ${t("₹{n} refunded", { n: e.refundAmount })}`}
                         </div>
                       )}
 

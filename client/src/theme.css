@@ -1,8 +1,8 @@
 :root {
-  --brand: #0d6efd;
-  --grad: linear-gradient(135deg, #0d6efd 0%, #0a4fd1 55%, #4a2fd8 100%);
+  --brand: #0b7f7a;
+  --grad: linear-gradient(135deg, #0b7f7a 0%, #0b5d6b 55%, #0b3a5b 100%);
   --ink: #1f2937;
-  --soft-bg: #eef3ff;
+  --soft-bg: #e9f5f4;
   --radius: 1.1rem;
 }
 
@@ -10,8 +10,8 @@ html { scroll-behavior: smooth; }
 
 body {
   background:
-    radial-gradient(1200px 500px at 90% -10%, rgba(13, 110, 253, 0.1), transparent 60%),
-    radial-gradient(900px 400px at -10% 10%, rgba(74, 47, 216, 0.08), transparent 55%),
+    radial-gradient(1200px 500px at 90% -10%, rgba(11, 127, 122, 0.1), transparent 60%),
+    radial-gradient(900px 400px at -10% 10%, rgba(11, 58, 91, 0.08), transparent 55%),
     #f6f8fd;
   color: var(--ink);
   min-height: 100vh;
@@ -22,9 +22,9 @@ body {
 .container { animation: pageIn 0.35s ease both; }
 
 /* ---------- navbar (naya Navbar + purane pages ke bootstrap navbar dono) ---------- */
-.navbar.bg-primary { background: var(--grad) !important; box-shadow: 0 6px 20px rgba(13, 110, 253, 0.25); }
+.navbar.bg-primary { background: var(--grad) !important; box-shadow: 0 6px 20px rgba(11, 127, 122, 0.25); }
 
-.app-nav { position: sticky; top: 0; z-index: 1030; background: var(--grad); box-shadow: 0 6px 20px rgba(13, 110, 253, 0.25); }
+.app-nav { position: sticky; top: 0; z-index: 1030; background: var(--grad); box-shadow: 0 6px 20px rgba(11, 127, 122, 0.25); }
 .app-nav__inner { max-width: 1400px; margin: 0 auto; padding: 0.6rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .app-nav__brand { color: #fff; font-weight: 600; font-size: 1.15rem; text-decoration: none; white-space: nowrap; }
 .app-nav__brand:hover { color: #fff; }
@@ -65,7 +65,7 @@ body {
   .app-nav__toggle { display: inline-flex; }
   .app-nav__menu {
     display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; align-items: stretch;
-    background: linear-gradient(180deg, #0a4fd1, #3a2bc4); padding: 0.75rem 1rem 1.1rem;
+    background: linear-gradient(180deg, #0b5d6b, #3a2bc4); padding: 0.75rem 1rem 1.1rem;
     max-height: calc(100vh - 68px); overflow-y: auto; box-shadow: 0 20px 30px rgba(15, 23, 42, 0.3);
   }
   .app-nav__menu.is-open { display: flex; }
@@ -81,7 +81,7 @@ body {
 .card { border: 0; border-radius: var(--radius); background: rgba(255, 255, 255, 0.96); }
 .card.shadow-sm, .card.shadow { box-shadow: 0 8px 26px rgba(15, 23, 42, 0.08) !important; }
 .card { transition: box-shadow 0.2s ease, transform 0.2s ease; }
-a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-shadow: 0 16px 34px rgba(13, 110, 253, 0.18) !important; }
+a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-shadow: 0 16px 34px rgba(11, 127, 122, 0.18) !important; }
 
 /* ---------- 3D tilt ---------- */
 .tilt-wrap { perspective: 900px; height: 100%; }
@@ -90,7 +90,7 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 /* ---------- buttons (halka 3D depth) ---------- */
 .btn { border-radius: 0.7rem; font-weight: 500; transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease; }
 .btn-primary, .btn-success { border: 0; }
-.btn-primary { background: linear-gradient(180deg, #3d8bfd, #0d6efd); box-shadow: 0 4px 0 #0a4fb8, 0 8px 16px rgba(13, 110, 253, 0.22); }
+.btn-primary { background: linear-gradient(180deg, #3d8bfd, #0b7f7a); box-shadow: 0 4px 0 #0a4fb8, 0 8px 16px rgba(11, 127, 122, 0.22); }
 .btn-success { background: linear-gradient(180deg, #2fbf71, #198754); box-shadow: 0 4px 0 #0f6a40, 0 8px 16px rgba(25, 135, 84, 0.2); }
 .btn-primary:hover, .btn-success:hover { transform: translateY(-1px); filter: brightness(1.05); }
 .btn-primary:active, .btn-success:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
@@ -100,18 +100,18 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 
 /* ---------- forms, tables, misc ---------- */
 .form-control, .form-select { border-radius: 0.7rem; border-color: #dbe2f0; padding-top: 0.55rem; padding-bottom: 0.55rem; }
-.form-control:focus, .form-select:focus { border-color: var(--brand); box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15); }
+.form-control:focus, .form-select:focus { border-color: var(--brand); box-shadow: 0 0 0 0.25rem rgba(11, 127, 122, 0.15); }
 .alert { border: 0; border-radius: 0.9rem; }
 .badge { border-radius: 0.55rem; font-weight: 500; }
 .table { --bs-table-bg: transparent; }
 .table-responsive { border-radius: 0.9rem; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06); background: #fff; }
 .table > :not(caption) > * > * { padding: 0.7rem 0.8rem; }
-.table-light, .table > thead.table-light > tr > th { --bs-table-bg: #eef3ff; }
+.table-light, .table > thead.table-light > tr > th { --bs-table-bg: #e9f5f4; }
 
 /* ---------- dashboard tiles + hero ---------- */
 .hero {
   position: relative; overflow: hidden; border-radius: 1.5rem; padding: 1.75rem 1.5rem; color: #fff;
-  background: var(--grad); box-shadow: 0 18px 40px rgba(13, 110, 253, 0.3);
+  background: var(--grad); box-shadow: 0 18px 40px rgba(11, 127, 122, 0.3);
 }
 .hero h2 { font-weight: 600; margin-bottom: 0.25rem; }
 .hero p { margin: 0; opacity: 0.9; }
@@ -126,14 +126,14 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
   transition: box-shadow 0.2s ease;
 }
 .tile:hover { color: #fff; box-shadow: 0 22px 40px rgba(15, 23, 42, 0.26); }
-.tile.tile--current, .tile.tile--current:hover { position: relative; box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(13, 110, 253, 0.55), 0 14px 30px rgba(15, 23, 42, 0.2); }
+.tile.tile--current, .tile.tile--current:hover { position: relative; box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(11, 127, 122, 0.55), 0 14px 30px rgba(15, 23, 42, 0.2); }
 .tile__here { position: absolute; top: 12px; right: 12px; font-size: 0.72rem; font-weight: 600; background: rgba(255, 255, 255, 0.92); color: #0b2545; border-radius: 999px; padding: 3px 10px; transform: translateZ(30px); }
 .tile__icon { font-size: 2rem; display: inline-block; transform: translateZ(40px); filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.25)); }
 .tile__title { font-weight: 600; margin: 0.6rem 0 0.1rem; transform: translateZ(25px); }
 .tile__text { margin: 0; opacity: 0.88; font-size: 0.88rem; transform: translateZ(15px); }
-.tile--blue   { background: linear-gradient(135deg, #3d8bfd, #0a4fd1); }
+.tile--blue   { background: linear-gradient(135deg, #3d8bfd, #0b5d6b); }
 .tile--teal   { background: linear-gradient(135deg, #20c9b0, #0b8f86); }
-.tile--purple { background: linear-gradient(135deg, #8b6bf2, #4a2fd8); }
+.tile--purple { background: linear-gradient(135deg, #8b6bf2, #0b3a5b); }
 .tile--orange { background: linear-gradient(135deg, #ffa24c, #e8590c); }
 .tile--green  { background: linear-gradient(135deg, #3fcf8e, #1b8a5a); }
 .tile--pink   { background: linear-gradient(135deg, #f472b6, #c026d3); }
@@ -176,7 +176,7 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 .step-badge {
   width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: 1.6rem; font-weight: 700; color: #fff; background: var(--grad);
-  box-shadow: 0 10px 0 rgba(10, 79, 209, 0.25), 0 16px 26px rgba(13, 110, 253, 0.3);
+  box-shadow: 0 10px 0 rgba(10, 79, 209, 0.25), 0 16px 26px rgba(11, 127, 122, 0.3);
 }
 
 @media (max-width: 991.98px) {
@@ -230,7 +230,7 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 @media (max-width: 991.98px) {
   .auth-shell { grid-template-columns: 1fr; }
   .auth-aside { display: none; }
-  .auth-main { min-height: 100vh; background: linear-gradient(180deg, #e3edff, #f6f8fd 45%); }
+  .auth-main { min-height: 100vh; background: linear-gradient(180deg, #dff1f0, #f6f8fd 45%); }
   .auth-mobile-brand { display: block; color: var(--brand); font-weight: 700; text-decoration: none; font-size: 1.3rem; margin-bottom: 1rem; }
 }
 @media (max-width: 575.98px) {
@@ -284,7 +284,7 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 .faq-cat.is-active { background: var(--grad); color: #fff; }
 
 .faq-item { background: #fff; border-radius: 1rem; margin-bottom: 0.75rem; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06); overflow: hidden; transition: box-shadow 0.2s ease; }
-.faq-item.is-open { box-shadow: 0 12px 28px rgba(13, 110, 253, 0.16); }
+.faq-item.is-open { box-shadow: 0 12px 28px rgba(11, 127, 122, 0.16); }
 .faq-q { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; text-align: left; background: transparent; border: 0; padding: 1rem 1.2rem; font-weight: 600; color: var(--ink); min-height: 56px; }
 .faq-plus { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: var(--grad); font-size: 1.25rem; line-height: 1; transition: transform 0.25s ease; }
 .faq-item.is-open .faq-plus { transform: rotate(45deg); }
@@ -298,7 +298,7 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 
 /* ================= Contact cards ================= */
 .contact-card { display: block; height: 100%; background: #fff; border-radius: 1.1rem; padding: 1.15rem 0.9rem; text-align: center; text-decoration: none; color: var(--ink); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); transform-style: preserve-3d; }
-.contact-card:hover { color: var(--ink); box-shadow: 0 16px 34px rgba(13, 110, 253, 0.18); }
+.contact-card:hover { color: var(--ink); box-shadow: 0 16px 34px rgba(11, 127, 122, 0.18); }
 .contact-card__icon { font-size: 2rem; display: inline-block; transform: translateZ(36px); filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.2)); }
 .contact-card h6 { margin: 0.5rem 0 0.2rem; font-weight: 600; transform: translateZ(20px); }
 .contact-card__value { color: var(--brand); font-weight: 600; word-break: break-word; font-size: 0.92rem; }
@@ -323,11 +323,11 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 .rx-bar { padding: 14px 18px; border: 1px solid #e2e8f0; transition: border-color .2s, background-color .2s; }
 .rx-bar--on { border-color: #93b4f5; background: #f5f8ff; }
 .rx-bar__icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; background: #eef2ff; }
-.rx-bar--on .rx-bar__icon { background: #0d6efd; filter: saturate(1.2); }
+.rx-bar--on .rx-bar__icon { background: #0b7f7a; filter: saturate(1.2); }
 .rx-bar__switch { width: 2.6em !important; height: 1.4em; cursor: pointer; }
 .rx-bar .form-check-label { margin-left: 6px; min-width: 1.8em; }
 .rx-chip { border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
-.rx-chip__count { font-size: .72rem; background: rgba(13,110,253,.12); color: inherit; border-radius: 999px; padding: 0 7px; }
+.rx-chip__count { font-size: .72rem; background: rgba(11,127,122,.12); color: inherit; border-radius: 999px; padding: 0 7px; }
 .rx-chip:hover .rx-chip__count { background: rgba(255,255,255,.25); }
 
 /* ---------- Hindi / English button ---------- */
@@ -335,9 +335,9 @@ a > .card:hover, .card[role="button"]:hover { transform: translateY(-4px); box-s
 .lang-toggle:hover { background: rgba(255,255,255,.14); }
 .lang-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .lang-toggle__icon { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #c8102e; display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
-.lang-toggle--nav .lang-toggle__icon { color: #0d6efd; }
+.lang-toggle--nav .lang-toggle__icon { color: #0b7f7a; }
 .lang-toggle--menu { color: #0b2545; border-color: #dce3ee; margin: 6px 0; }
-.lang-toggle--menu .lang-toggle__icon { background: #e8f0fe; color: #1355d6; }
+.lang-toggle--menu .lang-toggle__icon { background: #e1f3f2; color: #0b7f7a; }
 html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanagari", sans-serif; }
 /* Hindi labels lambe hote hain: badi screen se thodi chhoti screen par menu kasa hua */
 @media (min-width: 1200px) and (max-width: 1359.98px) {
@@ -350,7 +350,7 @@ html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanaga
 /* ---------- Family ---------- */
 .family-card { display: flex; gap: 14px; padding: 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 10px 24px -20px rgba(15,23,42,.4); }
 .family-card--me { background: #f5f8ff; border-color: #c9d8fb; }
-.family-card__avatar { flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: #1355d6; }
+.family-card__avatar { flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: #0b7f7a; }
 .family-card__avatar--member { background: #7c3aed; }
 .family-card__body { min-width: 0; flex: 1; }
 .family-card__rel { font-size: .75rem; font-weight: 600; color: #4338ca; background: #eef2ff; border-radius: 999px; padding: 2px 10px; }
@@ -366,8 +366,8 @@ html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanaga
 /* ---------- Health timeline ---------- */
 .hr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .hr-chips button { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 999px; padding: 7px 15px; font-size: .9rem; font-weight: 500; transition: background-color .15s, border-color .15s; }
-.hr-chips button:hover:not(:disabled) { border-color: #0d6efd; }
-.hr-chips button.is-on { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+.hr-chips button:hover:not(:disabled) { border-color: #0b7f7a; }
+.hr-chips button.is-on { background: #0b7f7a; border-color: #0b7f7a; color: #fff; }
 .hr-chips--small button { padding: 5px 12px; font-size: .85rem; }
 .hr-chips__add { align-self: center; font-size: .88rem; font-weight: 600; text-decoration: none; padding: 0 4px; }
 .hr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
@@ -385,7 +385,7 @@ html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanaga
 .hr-item--lab .hr-item__icon { border-color: #86d5b9; }
 .hr-item__card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
 .hr-item__head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
-.hr-item__kind { font-size: .78rem; font-weight: 600; color: #1355d6; }
+.hr-item__kind { font-size: .78rem; font-weight: 600; color: #0b7f7a; }
 .hr-item--lab .hr-item__kind { color: #0e9f6e; }
 .hr-item--visit .hr-item__kind { color: #475569; }
 .hr-who { font-size: .75rem; font-weight: 600; color: #6d28d9; background: #f3e8ff; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
@@ -414,3 +414,139 @@ html[lang="hi"] body { font-family: "Poppins", "Nirmala UI", "Noto Sans Devanaga
   .hr-item, .hr-item__card { break-inside: avoid; }
   body { background: #fff !important; }
 }
+
+/* ---------- Health package booking (patient) ---------- */
+.pkg-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+.pkg-days button { flex-shrink: 0; width: 64px; border: 1px solid #cbd5e1; background: #fff; border-radius: 12px; padding: 8px 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; color: #0f172a; }
+.pkg-days button b { font-size: 1.2rem; }
+.pkg-days button small { font-size: .72rem; color: #64748b; }
+.pkg-days button.is-on { background: #0b7f7a; border-color: #0b7f7a; color: #fff; }
+.pkg-days button.is-on small { color: rgba(255,255,255,.85); }
+.pkg-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pkg-slots button { border: 1px solid #cbd5e1; background: #fff; border-radius: 12px; padding: 10px; font-weight: 600; font-size: .9rem; display: flex; flex-direction: column; align-items: center; color: #0f172a; }
+.pkg-slots button small { font-weight: 500; font-size: .74rem; color: #0e9f6e; }
+.pkg-slots button:disabled { opacity: .5; background: #f8fafc; }
+.pkg-slots button:disabled small { color: #64748b; }
+.pkg-slots button.is-on { background: #0b7f7a; border-color: #0b7f7a; color: #fff; }
+.pkg-slots button.is-on small { color: #fff; }
+.pkg-summary { position: sticky; top: 90px; }
+.pkg-summary__price { font-size: 2rem; font-weight: 700; }
+.pkg-summary__tests { padding-left: 18px; margin: 0; font-size: .88rem; max-height: 260px; overflow-y: auto; }
+
+/* =====================================================================
+   Naya theme (website jaisa teal + navy) : saare dashboards aur login
+   ===================================================================== */
+:root {
+  --brand: #0b7f7a;
+  --brand-dark: #08605c;
+  --navy: #0b3a5b;
+  --grad: linear-gradient(120deg, #0b3a5b 0%, #0b5d6b 55%, #0b7f7a 100%);
+  --soft-bg: #e6f4f3;
+  --bs-primary: #0b7f7a;
+  --bs-primary-rgb: 11, 127, 122;
+  --bs-primary-text-emphasis: #08605c;
+  --bs-primary-bg-subtle: #e1f3f2;
+  --bs-primary-border-subtle: #a9dcd8;
+  --bs-link-color: #0b7f7a;
+  --bs-link-color-rgb: 11, 127, 122;
+  --bs-link-hover-color: #08605c;
+  --bs-link-hover-color-rgb: 8, 96, 92;
+  --bs-focus-ring-color: rgba(11, 127, 122, .25);
+}
+body { background: #f3f7f8; }
+.btn-primary {
+  --bs-btn-bg: #0b7f7a; --bs-btn-border-color: #0b7f7a;
+  --bs-btn-hover-bg: #08605c; --bs-btn-hover-border-color: #08605c;
+  --bs-btn-active-bg: #074f4c; --bs-btn-active-border-color: #074f4c;
+  --bs-btn-disabled-bg: #0b7f7a; --bs-btn-disabled-border-color: #0b7f7a;
+  --bs-btn-focus-shadow-rgb: 11, 127, 122;
+}
+.btn-outline-primary {
+  --bs-btn-color: #0b7f7a; --bs-btn-border-color: #0b7f7a;
+  --bs-btn-hover-bg: #0b7f7a; --bs-btn-hover-border-color: #0b7f7a;
+  --bs-btn-active-bg: #08605c; --bs-btn-active-border-color: #08605c;
+  --bs-btn-disabled-color: #0b7f7a; --bs-btn-disabled-border-color: #0b7f7a;
+  --bs-btn-focus-shadow-rgb: 11, 127, 122;
+}
+.form-control:focus, .form-select:focus { border-color: #5fbab5; box-shadow: 0 0 0 .25rem rgba(11, 127, 122, .18); }
+.form-check-input:checked { background-color: #0b7f7a; border-color: #0b7f7a; }
+.form-check-input:focus { border-color: #5fbab5; box-shadow: 0 0 0 .25rem rgba(11, 127, 122, .18); }
+.form-range::-webkit-slider-thumb { background-color: #0b7f7a; }
+.nav-pills { --bs-nav-pills-link-active-bg: #0b7f7a; }
+.nav-link { --bs-nav-link-color: #0b7f7a; --bs-nav-link-hover-color: #08605c; }
+.pagination { --bs-pagination-color: #0b7f7a; --bs-pagination-active-bg: #0b7f7a; --bs-pagination-active-border-color: #0b7f7a; --bs-pagination-hover-color: #08605c; --bs-pagination-focus-box-shadow: 0 0 0 .25rem rgba(11,127,122,.25); }
+.progress, .progress-stacked { --bs-progress-bar-bg: #0b7f7a; }
+.list-group { --bs-list-group-active-bg: #0b7f7a; --bs-list-group-active-border-color: #0b7f7a; }
+.dropdown-menu { --bs-dropdown-link-active-bg: #0b7f7a; }
+.table { --bs-table-striped-bg: rgba(11, 58, 91, .03); }
+.card { border-color: #e2ecee; }
+
+/* ---- Login / Signup: bayen hospital ki photo, dayen form ---- */
+.auth-shell { grid-template-columns: 1.1fr 1fr; background: #f3f7f8; }
+.auth-aside { background-color: var(--navy); background-image: linear-gradient(160deg, rgba(6,36,58,.9) 0%, rgba(6,36,58,.72) 50%, rgba(8,96,92,.82) 100%), var(--auth-img, none); background-size: cover; background-position: center; justify-content: flex-end; padding: 3rem 3.5rem 3.5rem; }
+.auth-aside::before, .auth-aside::after { display: none; }
+.auth-aside__brand { display: inline-flex; align-items: center; gap: 10px; top: 2rem; left: 3.5rem; font-size: 1.3rem; font-weight: 700; }
+.auth-aside__brand img, .auth-mobile-brand img { width: 40px; height: 40px; }
+.auth-aside h2 { color: #fff; font-size: clamp(2rem, 3vw, 2.8rem); line-height: 1.15; margin: 0 0 .75rem; }
+.auth-aside p { font-size: 1.08rem; opacity: .9; max-width: 420px; }
+.auth-points { display: grid; gap: .6rem; margin-top: 1.4rem; }
+.auth-points li { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: 1rem; }
+.auth-points li::before { content: ""; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #2bb3ad url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 13px no-repeat; }
+.auth-help { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.2); font-size: .95rem; opacity: .9; }
+.auth-help a { color: #fff; font-weight: 700; text-decoration: none; }
+.auth-card { border: 1px solid #e2ecee; border-radius: 16px; box-shadow: 0 24px 50px -24px rgba(11, 58, 91, .35); }
+.auth-card h3 { color: var(--navy); font-size: 1.75rem; }
+.auth-card .form-label { font-weight: 600; color: var(--navy); font-size: .92rem; }
+.auth-card .form-control, .auth-card .form-select { border-radius: 8px; padding-top: .6rem; padding-bottom: .6rem; border-color: #d6e5e6; }
+.auth-card .btn-primary { border-radius: 8px; font-weight: 600; }
+.auth-back { display: inline-flex; align-items: center; gap: 6px; color: #536779; text-decoration: none; font-size: .9rem; margin-bottom: 1rem; align-self: center; }
+.auth-back:hover { color: var(--brand); }
+@media (max-width: 991.98px) {
+  .auth-main { background: linear-gradient(180deg, #dff1f0, #f3f7f8 45%); }
+  .auth-mobile-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); }
+}
+
+/* Buttons: seedha teal (purana neela gradient hataya) */
+.btn-primary { background: #0b7f7a; box-shadow: 0 3px 0 #074f4c, 0 8px 16px rgba(11, 127, 122, .2); }
+.btn-primary:hover, .btn-primary:focus-visible { background: #08605c; }
+.btn-primary:disabled, .btn-primary.disabled { background: #0b7f7a; }
+
+/* App navbar: logo + naam */
+.app-nav__brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.app-nav__brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+
+/* Dashboard tiles: ek parivaar ke rang (teal, navy aur halke garm rang) */
+.tile--blue   { background: linear-gradient(135deg, #12958f, #0b3a5b); }
+.tile--teal   { background: linear-gradient(135deg, #2bb3ad, #0b7f7a); }
+.tile--purple { background: linear-gradient(135deg, #2f6f99, #0b3a5b); }
+.tile--orange { background: linear-gradient(135deg, #f2a541, #d0721b); }
+.tile--green  { background: linear-gradient(135deg, #3bb27f, #17784f); }
+.tile--pink   { background: linear-gradient(135deg, #e07a8f, #b5455d); }
+.tile--slate  { background: linear-gradient(135deg, #5f7487, #2e4356); }
+.tile--red    { background: linear-gradient(135deg, #e5604d, #b42f22); }
+.app-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; }
+.app-brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.app-brand small { font-weight: 500; font-size: .8rem; opacity: .85; border-left: 1px solid rgba(255,255,255,.4); padding-left: 8px; margin-left: 2px; }
+
+/* Doctor booking: kaise pay karna hai */
+.pay-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pay-choice__opt { display: flex; gap: 12px; align-items: flex-start; border: 1.5px solid #d6e5e6; border-radius: 12px; padding: 12px 14px; cursor: pointer; background: #fff; transition: border-color .15s, background-color .15s; }
+.pay-choice__opt:hover { border-color: #5fbab5; }
+.pay-choice__opt.is-on { border-color: var(--brand); background: #eef8f7; box-shadow: inset 0 0 0 1px var(--brand); }
+.pay-choice__opt input { margin-top: 4px; accent-color: var(--brand); width: 18px; height: 18px; flex: none; }
+.pay-choice__opt b { display: block; color: var(--navy); font-size: .98rem; }
+.pay-choice__opt small { display: block; color: #536779; font-size: .84rem; margin-top: 2px; }
+.pay-choice__tag { display: inline-block; margin-left: 6px; background: #e3f6ec; color: #17784f; border-radius: 999px; padding: 1px 8px; font-size: .74rem; font-weight: 700; vertical-align: middle; }
+.pay-choice legend { float: none; font-size: .95rem; font-weight: 600; color: var(--navy); margin-bottom: 6px; }
+
+/* Haazri (attendance) */
+.att-card { border-left: 4px solid var(--brand); }
+.att-card__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.att-card__state { font-weight: 700; color: var(--navy); }
+.att-card__state--in { color: #0b7f7a; }
+.att-card__state--done { color: #17784f; }
+.att-card .btn { min-width: 140px; }
+.att-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.att-stats > div { background: #eef8f7; border-radius: 12px; padding: 10px 16px; min-width: 140px; }
+.att-stats b { display: block; font-size: 1.3rem; color: var(--navy); }
+.att-stats span { font-size: .82rem; color: #536779; }

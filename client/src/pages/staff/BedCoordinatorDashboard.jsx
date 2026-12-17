@@ -4,11 +4,12 @@ import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
 import DashboardHero from "../../components/DashboardHero";
+import AttendanceCard from "../../components/AttendanceCard";
 
 const urgencyColors = { normal: "secondary", urgent: "warning", emergency: "danger" };
 
 const BedCoordinatorDashboard = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [occupancy, setOccupancy] = useState([]);
   const [allottingId, setAllottingId] = useState(null);
@@ -82,15 +83,11 @@ const BedCoordinatorDashboard = () => {
 
   return (
     <>
-      <nav className="navbar navbar-expand-lg navbar-dark bg-primary px-3">
-        <span className="navbar-brand">🏥 Hospital MS — Bed Coordinator</span>
-        <div className="ms-auto">
-          <button className="btn btn-light btn-sm" onClick={logout}>Logout</button>
-        </div>
-      </nav>
+      <Navbar />
 
       <div className="container mt-4 mb-5">
-        <DashboardHero icon="🛎️" title="Front Desk" subtitle="Welcome back." />
+        <DashboardHero icon="🛏️" title="Bed Management" subtitle="Room requests, admissions and free beds." />
+        <AttendanceCard />
         <div className="d-flex justify-content-between align-items-center mb-4">
           <h3 className="mb-0">Welcome, {user?.name}</h3>
           <small className="text-muted">🔄 Live updates every 10s</small>

@@ -15,6 +15,9 @@ const q = require("../controllers/queueBookingController");
 router.get("/queue/display", q.getDisplay); // public: hospital TV screen
 router.get("/queue/availability/:doctorId", protect, authorize("patient"), q.getAvailability);
 router.post("/queue/book-with-payment", protect, authorize("patient"), q.bookWithPayment);
+router.post("/queue/book-pay-at-hospital", protect, authorize("patient"), q.bookPayAtHospital);
+// Online chhoot kitni hai (public: booking page par "Pay online and save ₹100")
+router.get("/pricing", (req, res) => res.json({ onlineDiscount: require("../utils/pricing").DISCOUNT }));
 router.get("/queue/my", protect, authorize("patient"), q.getMyQueue);
 router.get("/queue/doctor-summary", protect, authorize("doctor"), q.getDoctorSummary);
 router.get("/queue/:id/switch-options", protect, authorize("patient"), q.getSwitchOptions);
@@ -27,6 +30,7 @@ router.get("/scheduled/availability/:doctorId", protect, authorize("patient"), s
 router.get("/scheduled/free-doctors", protect, authorize("patient"), sb.getFreeDoctors);
 router.post("/scheduled/precheck", protect, authorize("patient"), sb.precheck);
 router.post("/scheduled/book-with-payment", protect, authorize("patient"), sb.bookWithPayment);
+router.post("/scheduled/book-pay-at-hospital", protect, authorize("patient"), sb.bookPayAtHospital);
 
 // ---------- Daily (queue) booking: purana controller, waisa hi ----------
 

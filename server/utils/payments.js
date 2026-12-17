@@ -26,7 +26,7 @@ const signatureOk = (orderId, paymentId, signature) => {
 
 // Kya ye payment pehle kisi record mein use ho chuki hai?
 const paymentAlreadyUsed = async (paymentId, orderId) => {
-  const models = ["Appointment", "MedicineOrder", "RoomBooking", "PharmacyDispense"]
+  const models = ["Appointment", "MedicineOrder", "RoomBooking", "PharmacyDispense", "PackageBooking"]
     .map((n) => {
       try {
         return require(`../models/${n}`);

@@ -127,13 +127,12 @@ exports.updateMe = async (req, res) => {
         }
         updates.experience = exp;
       }
-      if (b.availableDays !== undefined) {
-        if (!Array.isArray(b.availableDays) || b.availableDays.length > 7) {
-          return res.status(400).json({ message: "Invalid available days" });
-        }
-        updates.availableDays = b.availableDays.filter(isStr).map((d) => d.trim().slice(0, 15));
+      // Degree, designation, din, timing waghera (website par dikhte hain)
+      try {
+        Object.assign(updates, require("../utils/doctorProfile").cleanDoctorProfile(b));
+      } catch (e) {
+        return res.status(e.status || 400).json({ message: e.message });
       }
-      if (b.availableTime !== undefined) updates.availableTime = clean(b.availableTime, 50) || "";
     }
 
     if (Object.keys(updates).length === 0) return res.json(req.user);

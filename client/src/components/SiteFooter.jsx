@@ -3,6 +3,7 @@ import { HOSPITAL } from "../config/hospitalInfo";
 import { Brand } from "./PublicNavbar";
 import { telHref } from "../utils/publicLinks";
 import { useLang } from "../i18n/LangContext";
+import MobileBar from "./public/MobileBar";
 
 const SOCIAL_LABELS = { facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", instagram: "Instagram", youtube: "YouTube" };
 
@@ -23,6 +24,7 @@ const SiteFooter = () => {
               <li><Link to="/about">{t("About us")}</Link></li>
               <li><Link to="/specialities">{t("Specialities")}</Link></li>
               <li><Link to="/doctors">{t("Find a doctor")}</Link></li>
+              <li><Link to="/health-packages">{t("Health check-ups")}</Link></li>
               <li><Link to="/contact">{t("Contact")}</Link></li>
               <li><Link to="/faq">{t("FAQ")}</Link></li>
               <li><Link to="/queue-display">{t("Live OPD queue")}</Link></li>
@@ -63,6 +65,7 @@ const SiteFooter = () => {
           <span>{t("In a medical emergency, call {phone} or go to the nearest emergency room.", { phone: HOSPITAL.phone || t("the hospital") })}</span>
         </div>
       </div>
+      <MobileBar />
     </footer>
   );
 };

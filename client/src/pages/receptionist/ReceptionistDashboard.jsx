@@ -4,9 +4,11 @@ import api from "../../services/api";
 import { toast } from "react-toastify";
 import DashboardHero from "../../components/DashboardHero";
 import Navbar from "../../components/Navbar";
+import CollectFees from "../../components/CollectFees";
+import AttendanceCard from "../../components/AttendanceCard";
 
 const ReceptionistDashboard = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
@@ -100,7 +102,7 @@ const ReceptionistDashboard = () => {
               toast.error("Payment verification failed");
             }
           },
-          theme: { color: "#0d6efd" },
+          theme: { color: "#0b7f7a" },
           method: { netbanking: true, card: true, upi: true, wallet: true },
         };
         const rzp = new window.Razorpay(options);
@@ -123,17 +125,13 @@ const ReceptionistDashboard = () => {
 
   return (
     <>
-      <nav className="navbar navbar-expand-lg navbar-dark bg-primary px-3">
-        <span className="navbar-brand">🏥 Hospital MS — Reception Desk</span>
-        <div className="ms-auto">
-          <a className="btn btn-outline-light btn-sm me-2" href="/queue-display" target="_blank" rel="noreferrer">📺 Queue TV</a>
-          <button className="btn btn-light btn-sm" onClick={logout}>Logout</button>
-        </div>
-      </nav>
+      <Navbar />
 
       <div className="container mt-4 mb-5">
         <DashboardHero icon="🛎️" title="Front Desk" subtitle="Welcome back." />
+        <AttendanceCard />
         <h3 className="mb-4">Welcome, {user?.name}</h3>
+        <CollectFees />
 
         <div className="row g-4">
           <div className="col-md-6">

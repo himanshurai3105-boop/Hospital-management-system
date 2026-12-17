@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
+import DoctorProfileFields from "../../components/DoctorProfileFields";
+import { emptyDoctorProfile, doctorProfileFrom, doctorProfilePayload } from "../../utils/doctorSchedule";
 
 const diseaseMap = {
   heart: "Cardiology", chest: "Cardiology", cardiac: "Cardiology",
@@ -29,6 +31,7 @@ const ManageDoctors = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [specializationFilter, setSpecializationFilter] = useState("all");
   const [shiftFilter, setShiftFilter] = useState("all");
+  const [profile, setProfile] = useState(emptyDoctorProfile());
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -63,6 +66,7 @@ const ManageDoctors = () => {
       name: "", email: "", password: "", phone: "",
       specialization: "", experience: "", fees: "", baseSalary: "", shiftType: "day",
     });
+    setProfile(emptyDoctorProfile());
     setEditingId(null);
     setShowForm(false);
   };
@@ -71,13 +75,13 @@ const ManageDoctors = () => {
     e.preventDefault();
     try {
       if (editingId) {
-        await api.put(`/admin/doctors/${editingId}`, formData);
+        await api.put(`/admin/doctors/${editingId}`, { ...formData, ...doctorProfilePayload(profile) });
         if (formData.baseSalary !== "") {
           await api.put(`/salary/doctors/${editingId}/base-salary`, { baseSalary: formData.baseSalary });
         }
         toast.success("Doctor updated");
       } else {
-        await api.post("/admin/doctors", formData);
+        await api.post("/admin/doctors", { ...formData, ...doctorProfilePayload(profile) });
         toast.success("Doctor added");
       }
       resetForm();
@@ -99,6 +103,7 @@ const ManageDoctors = () => {
       baseSalary: doc.baseSalary || "",
       shiftType: doc.shiftType || "day",
     });
+    setProfile(doctorProfileFrom(doc));
     setEditingId(doc._id);
     setShowForm(true);
   };
@@ -219,6 +224,11 @@ const ManageDoctors = () => {
                     <option value="emergency">Emergency</option>
                   </select>
                 </div>
+              </div>
+              <h6 className="mt-2 mb-1">Profile on the website</h6>
+              <p className="small text-muted">Degrees, designation, OPD days and timings shown to patients on the Doctors page.</p>
+              <div className="mb-3">
+                <DoctorProfileFields value={profile} onChange={setProfile} />
               </div>
               <button type="submit" className="btn btn-success">
                 {editingId ? "Update Doctor" : "Add Doctor"}

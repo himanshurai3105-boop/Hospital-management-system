@@ -79,6 +79,8 @@ const FaqManager = lazy(() => import("./pages/admin/FaqManager"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const MyLeave = lazy(() => import("./pages/MyLeave"));
+const MyAttendance = lazy(() => import("./pages/MyAttendance"));
+const AttendanceAdmin = lazy(() => import("./pages/admin/AttendanceAdmin"));
 const LeaveManager = lazy(() => import("./pages/admin/LeaveManager"));
 const Refunds = lazy(() => import("./pages/admin/Refunds"));
 const MyRefunds = lazy(() => import("./pages/patient/MyRefunds"));
@@ -87,6 +89,12 @@ const AboutPage = lazy(() => import("./pages/AboutPage"));
 const DoctorsPage = lazy(() => import("./pages/DoctorsPage"));
 const SpecialitiesPage = lazy(() => import("./pages/SpecialitiesPage"));
 const RxTemplates = lazy(() => import("./pages/doctor/RxTemplates"));
+const DoctorProfilePage = lazy(() => import("./pages/DoctorProfilePage"));
+const HealthPackagesPage = lazy(() => import("./pages/HealthPackagesPage"));
+const BookPackage = lazy(() => import("./pages/patient/BookPackage"));
+const MyPackages = lazy(() => import("./pages/patient/MyPackages"));
+const ManagePackages = lazy(() => import("./pages/admin/ManagePackages"));
+const PackageBookings = lazy(() => import("./pages/staff/PackageBookings"));
 const FamilyPage = lazy(() => import("./pages/patient/Family"));
 const HealthRecords = lazy(() => import("./pages/patient/HealthRecords"));
 
@@ -109,6 +117,40 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/doctors" element={<DoctorsPage />} />
+          <Route path="/doctors/:id" element={<DoctorProfilePage />} />
+          <Route path="/health-packages" element={<HealthPackagesPage />} />
+          <Route
+            path="/health-packages/:id/book"
+            element={
+              <ProtectedRoute allowedRoles={["patient"]}>
+                <BookPackage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patient/health-packages"
+            element={
+              <ProtectedRoute allowedRoles={["patient"]}>
+                <MyPackages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/packages"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <ManagePackages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/checkups"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "receptionist", "staff"]}>
+                <PackageBookings />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/specialities" element={<SpecialitiesPage />} />
           <Route path="/queue-display" element={<QueueDisplay />} />
           <Route path="/verify/:code" element={<VerifyPrescription />} />
@@ -529,6 +571,10 @@ function App() {
                     path="/admin/queries"
                     element={<ProtectedRoute allowedRoles={["admin"]}><QueriesInbox /></ProtectedRoute>}
                   />
+                  <Route
+                    path="/reception/queries"
+                    element={<ProtectedRoute allowedRoles={["receptionist"]}><QueriesInbox /></ProtectedRoute>}
+                  />
 
                   <Route
                     path="/admin/faqs"
@@ -538,6 +584,8 @@ function App() {
                   <Route path="/forgot-password" element={<ForgotPassword />} />
                       <Route path="/reset-password/:token" element={<ResetPassword />} />
                       <Route path="/my-leave" element={<ProtectedRoute allowedRoles={["doctor", "receptionist", "staff"]}><MyLeave /></ProtectedRoute>} />
+                      <Route path="/attendance" element={<ProtectedRoute allowedRoles={["doctor", "receptionist", "staff"]}><MyAttendance /></ProtectedRoute>} />
+                      <Route path="/admin/attendance" element={<ProtectedRoute allowedRoles={["admin"]}><AttendanceAdmin /></ProtectedRoute>} />
                       <Route path="/admin/leaves" element={<ProtectedRoute allowedRoles={["admin"]}><LeaveManager /></ProtectedRoute>} />
                       <Route path="/admin/refunds" element={<ProtectedRoute allowedRoles={["admin"]}><Refunds /></ProtectedRoute>} />
                       <Route path="/admin/revenue" element={<ProtectedRoute allowedRoles={["admin"]}><Revenue /></ProtectedRoute>} />

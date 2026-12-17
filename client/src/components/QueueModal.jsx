@@ -53,7 +53,7 @@ const QueueModal = ({ appointmentId, onClose }) => {
               style={{
                 width: "100px",
                 height: "100px",
-                background: "linear-gradient(135deg, #0d6efd, #0a58ca)",
+                background: "linear-gradient(135deg, #0b7f7a, #0a58ca)",
                 color: "white",
               }}
             >

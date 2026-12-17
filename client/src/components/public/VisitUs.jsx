@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { HOSPITAL } from "../../config/hospitalInfo";
-import { telHref } from "../../utils/publicLinks";
+import { telHref, fmtPhone } from "../../utils/publicLinks";
+import { currentShift, coversAllDay } from "../../utils/openHours";
 import Icon from "./Icon";
 import { useLang } from "../../i18n/LangContext";
 
@@ -8,52 +10,79 @@ const query = encodeURIComponent([HOSPITAL.name, HOSPITAL.address].filter(Boolea
 const mapSrc = HOSPITAL.mapEmbedUrl || `https://maps.google.com/maps?q=${query}&z=15&output=embed`;
 const directions = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
 const waNumber = (HOSPITAL.whatsapp || "").replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91");
+const ALL_DAY = coversAllDay(HOSPITAL.hours);
 
-const Row = ({ icon, href, children, external }) => {
-  const inner = (
-    <>
-      <span className="pub-visit__icon"><Icon name={icon} size={18} /></span>
-      <span>{children}</span>
-    </>
-  );
-  return href ? (
-    <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>{inner}</a>
-  ) : (
-    <div>{inner}</div>
-  );
-};
+// Shift ke naam se icon
+const shiftIcon = (label) => (/night/i.test(label) ? "moon" : /emerg/i.test(label) ? "alert" : "sun");
 
 const VisitUs = () => {
   const { t } = useLang();
+  // Har minute dobara dekho ki abhi kaunsi shift chal rahi hai
+  const [now, setNow] = useState(() => currentShift(HOSPITAL.hours));
+  useEffect(() => {
+    const id = setInterval(() => setNow(currentShift(HOSPITAL.hours)), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  const actions = [
+    HOSPITAL.phone && { icon: "phone", label: t("Call"), value: fmtPhone(HOSPITAL.phone), href: telHref(HOSPITAL.phone) },
+    waNumber && { icon: "chat", label: t("WhatsApp"), value: t("Chat with us"), href: `https://wa.me/${waNumber}`, external: true },
+    HOSPITAL.email && { icon: "mail", label: t("Email"), value: HOSPITAL.email, href: `mailto:${HOSPITAL.email}` },
+    { icon: "navigate", label: t("Directions"), value: t("Google Maps"), href: directions, external: true },
+  ].filter(Boolean);
+
   return (
-  <div className="pub-visit">
-    <div className="pub-visit__info">
-      <h2>{t("Visit us")}</h2>
-      <p className="mb-4">{t("Walk in during OPD hours, or book a token first and come when your turn is close.")}</p>
-      <table className="pub-hours">
-        <tbody>
+    <div className="pub-visit2">
+      <div className="pub-visit2__info">
+        <span className={`pub-visit2__status${now ? " is-open" : ""}`}>
+          <i aria-hidden="true" />
+          {now ? (ALL_DAY ? t("Open 24 hours · {shift} now", { shift: t(now) }) : t("Open now · {shift}", { shift: t(now) })) : t("OPD closed right now")}
+        </span>
+        <h2>{t("Visit us")}</h2>
+        <p>{t("Walk in during OPD hours, or book a token first and come when your turn is close.")}</p>
+
+        <ul className="pub-visit2__hours">
           {HOSPITAL.hours.map(([label, time]) => (
-            <tr key={label}>
-              <td>{t(label)}</td>
-              <td>{t(time)}</td>
-            </tr>
+            <li key={label} className={now === label ? "is-now" : ""}>
+              <span className="pub-visit2__hicon"><Icon name={shiftIcon(label)} size={18} /></span>
+              <span className="pub-visit2__hlabel">
+                {t(label)}
+                {now === label && <em>{t("Now")}</em>}
+              </span>
+              <span className="pub-visit2__htime">{t(time)}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
-      <div className="pub-visit__contact">
-        {HOSPITAL.address && <Row icon="pin">{t(HOSPITAL.address)}</Row>}
-        {HOSPITAL.phone && <Row icon="phone" href={telHref(HOSPITAL.phone)}>{HOSPITAL.phone}</Row>}
-        {waNumber && <Row icon="chat" href={`https://wa.me/${waNumber}`} external>{t("Message us on WhatsApp")}</Row>}
-        {HOSPITAL.email && <Row icon="mail" href={`mailto:${HOSPITAL.email}`}>{HOSPITAL.email}</Row>}
+        </ul>
+
+        <div className="pub-visit2__actions">
+          {actions.map((a) => (
+            <a key={a.label} href={a.href} className="pub-visit2__act" {...(a.external ? { target: "_blank", rel: "noreferrer" } : {})}>
+              <span className="pub-visit2__aicon"><Icon name={a.icon} size={18} /></span>
+              <span>
+                <small>{a.label}</small>
+                <b>{a.value}</b>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div className="pub-visit2__map">
+        <iframe title={`${HOSPITAL.name} on the map`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+        {HOSPITAL.address && (
+          <div className="pub-visit2__card">
+            <span className="pub-visit2__pin"><Icon name="pin" size={20} /></span>
+            <div>
+              <b>{HOSPITAL.name}</b>
+              <span>{t(HOSPITAL.address)}</span>
+            </div>
+            <a className="pub-btn pub-btn--primary pub-btn--sm" href={directions} target="_blank" rel="noreferrer">
+              <Icon name="navigate" size={16} /> {t("Get directions")}
+            </a>
+          </div>
+        )}
       </div>
     </div>
-    <div className="pub-visit__map">
-      <iframe title={`${HOSPITAL.name} on the map`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-      <a className="pub-btn pub-btn--primary pub-btn--sm pub-visit__dir" href={directions} target="_blank" rel="noreferrer">
-        <Icon name="navigate" size={16} /> {t("Get directions")}
-      </a>
-    </div>
-  </div>
   );
 };
 

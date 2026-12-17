@@ -50,6 +50,13 @@ const userSchema = new mongoose.Schema(
     bookingType: { type: String, enum: ["scheduled", "queue"], default: "queue" },
     availableDays: [{ type: String }],
     availableTime: { type: String },
+    // Website par doctor ka parichay (utils/doctorProfile.js jaanch karta hai)
+    qualifications: { type: String, maxlength: 300 }, // "MBBS (KGMU Lucknow), MD (Medicine)"
+    designation: { type: String, maxlength: 80 }, // "Consultant Cardiologist"
+    about: { type: String, maxlength: 800 },
+    languages: [{ type: String, maxlength: 20 }],
+    // OPD ka samay, din mein 3 tak: [{ start: "10:00", end: "14:00" }] (24 ghante wala format)
+    sessions: [{ _id: false, start: String, end: String }],
     // Doctor khud on/off karta hai: report form mein prescription templates dikhein ya nahi
     rxTemplatesEnabled: { type: Boolean, default: false },
 

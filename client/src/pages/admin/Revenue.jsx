@@ -9,7 +9,7 @@ import Navbar from "../../components/Navbar";
 import DashboardHero from "../../components/DashboardHero";
 
 const SERIES = [
-  { key: "consultation", label: "Consultations", color: "#0d6efd" },
+  { key: "consultation", label: "Consultations", color: "#0b7f7a" },
   { key: "pharmacy", label: "Pharmacy counter", color: "#20c997" },
   { key: "medicineOrders", label: "Medicine orders", color: "#6f42c1" },
   { key: "rooms", label: "Rooms & beds", color: "#fd7e14" },
@@ -67,7 +67,7 @@ const Heatmap = ({ cells }) => {
                   <td
                     key={h}
                     title={`${d} ${h}:00 — ${n} booking(s)`}
-                    style={{ height: 24, borderRadius: 4, background: n ? `rgba(13,110,253,${0.12 + a * 0.88})` : "#f1f3f5" }}
+                    style={{ height: 24, borderRadius: 4, background: n ? `rgba(11,127,122,${0.12 + a * 0.88})` : "#f1f3f5" }}
                   />
                 );
               })}
@@ -114,7 +114,7 @@ const Revenue = () => {
 
   const methodData = data
     ? [
-        { name: "Online", value: data.methods.online, color: "#0d6efd" },
+        { name: "Online", value: data.methods.online, color: "#0b7f7a" },
         { name: "Cash", value: data.methods.cash, color: "#198754" },
       ].filter((m) => m.value > 0)
     : [];
@@ -158,7 +158,7 @@ const Revenue = () => {
         ) : (
           <div style={{ opacity: loading ? 0.5 : 1, transition: "opacity .2s" }}>
             <div className="row g-3 mb-4">
-              <Kpi title="Today" data={data.kpis.today} accent="#0d6efd" />
+              <Kpi title="Today" data={data.kpis.today} accent="#0b7f7a" />
               <Kpi title="Last 7 days" data={data.kpis.week} accent="#20c997" />
               <Kpi title="This month" data={data.kpis.month} accent="#6f42c1" />
               <div className="col-6 col-lg-3">
@@ -207,7 +207,7 @@ const Revenue = () => {
                         <XAxis type="number" tickFormatter={shortInr} fontSize={12} />
                         <YAxis type="category" dataKey="name" width={130} fontSize={12} />
                         <Tooltip formatter={(v, n, p) => [`${inr(v)} (${p.payload.count} patients)`, p.payload.specialization || "Revenue"]} />
-                        <Bar dataKey="amount" fill="#0d6efd" radius={[0, 6, 6, 0]} />
+                        <Bar dataKey="amount" fill="#0b7f7a" radius={[0, 6, 6, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}

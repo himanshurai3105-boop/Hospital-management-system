@@ -19,7 +19,7 @@ const TILES = [
   { to: "/patient/health-records", icon: "📈", title: "Health Timeline", text: "Every visit, medicine and test in order", color: "teal" },
   { to: "/patient/family", icon: "👨‍👩‍👧", title: "My Family", text: "Book for parents, children and others", color: "purple" },
   { to: "/patient/refunds", icon: "💸", title: "Refunds", text: "Money returned to your account", color: "green" },
-  { to: "/contact", icon: "💬", title: "Help", text: "Call, WhatsApp or write to us", color: "orange" },
+  { to: "/patient/health-packages", icon: "🩺", title: "Health Packages", text: "Full body and other check-ups", color: "orange" },
 ];
 
 const PatientDashboard = () => {

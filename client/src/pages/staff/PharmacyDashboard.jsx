@@ -4,6 +4,7 @@ import api from "../../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../../components/Navbar";
 import DashboardHero from "../../components/DashboardHero";
+import AttendanceCard from "../../components/AttendanceCard";
 
 const PharmacyDashboard = () => {
   const { user } = useAuth();
@@ -98,7 +99,7 @@ const PharmacyDashboard = () => {
               toast.error("Payment verification failed");
             }
           },
-          theme: { color: "#0d6efd" },
+          theme: { color: "#0b7f7a" },
           method: { netbanking: true, card: true, upi: true, wallet: true },
         };
         const rzp = new window.Razorpay(options);
@@ -127,6 +128,7 @@ const PharmacyDashboard = () => {
           title="Pharmacy Counter"
           subtitle={`Welcome, ${user?.name}. Search a patient and dispense the prescribed medicines.`}
         />
+        <AttendanceCard />
 
         {!selectedPatient ? (
           <div className="card shadow-sm p-4" style={{ maxWidth: "500px" }}>

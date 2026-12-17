@@ -12,7 +12,7 @@ import {
   PieChart, Pie, Cell, LineChart, Line,
 } from "recharts";
 
-const COLORS = ["#0d6efd", "#198754", "#ffc107", "#dc3545", "#6f42c1", "#20c997", "#fd7e14", "#0dcaf0"];
+const COLORS = ["#0b7f7a", "#198754", "#ffc107", "#dc3545", "#6f42c1", "#20c997", "#fd7e14", "#0dcaf0"];
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -157,7 +157,7 @@ const AdminDashboard = () => {
                       <XAxis dataKey="_id" tick={{ fontSize: 11 }} />
                       <YAxis allowDecimals={false} />
                       <Tooltip />
-                      <Line type="monotone" dataKey="count" stroke="#0d6efd" strokeWidth={2} />
+                      <Line type="monotone" dataKey="count" stroke="#0b7f7a" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

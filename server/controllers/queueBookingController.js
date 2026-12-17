@@ -7,6 +7,7 @@ const User = require("../models/User");
 const S = require("../utils/slotTime");
 const Q = require("../utils/queueShift");
 const { resolveMember, personFilter } = require("../utils/family");
+const { onlineFee, PAY_LATER_LIMIT } = require("../utils/pricing");
 
 const { CONFIRMED_LIMIT, DAILY_MAX } = Q;
 const PARTIAL_REFUND = 0.75; // same-day cancel par 25% cut
@@ -129,7 +130,7 @@ exports.bookWithPayment = async (req, res) => {
     try {
       await verifyPayment({
         orderId: razorpay_order_id, paymentId: razorpay_payment_id, signature: razorpay_signature,
-        expectedRupees: v.doctor.fees || 0,
+        expectedRupees: onlineFee(v.doctor.fees),
       });
     } catch (e) {
       if (e.refundable) {
@@ -151,7 +152,7 @@ exports.bookWithPayment = async (req, res) => {
       queueDate: v.queueDate,
       priorityDate: v.queueDate,
       seq,
-      amountPaid: v.doctor.fees || 0,
+      amountPaid: onlineFee(v.doctor.fees),
       paymentStatus: "paid",
       paymentMethod: "online",
       razorpayOrderId: razorpay_order_id,
@@ -172,6 +173,58 @@ exports.bookWithPayment = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Booking failed. Contact support if money was deducted." });
+  }
+};
+
+// Kitni "hospital par paisa dunga" bookings abhi khuli hain (aaj ya aage ki)
+const payLaterBlocked = async (patientId) => {
+  const n = await Appointment.countDocuments({
+    patient: patientId, paymentMethod: "cash", paymentStatus: "unpaid", status: "confirmed",
+    date: { $gte: S.dayRange(S.getTodayStr()).start },
+  });
+  return n >= PAY_LATER_LIMIT
+    ? `You already have ${n} visits to pay for at the hospital. Please pay online for this one, or pay for the earlier visits first.`
+    : null;
+};
+exports.payLaterBlocked = payLaterBlocked;
+
+// POST /queue/book-pay-at-hospital  (abhi booking, poori fees hospital counter par)
+exports.bookPayAtHospital = async (req, res) => {
+  try {
+    const { doctorId, reason, familyMemberId } = req.body || {};
+    const blocked = await payLaterBlocked(req.user._id);
+    if (blocked) return res.status(409).json({ message: blocked });
+
+    const v = await validateQueueBooking(req.user._id, doctorId, familyMemberId);
+    if (v.message) return res.status(v.status).json({ message: v.message });
+
+    const seq = await nextSeq(v.doctor._id, v.queueDate);
+    const appt = await Appointment.create({
+      patient: req.user._id,
+      doctor: v.doctor._id,
+      date: S.toDbDate(v.queueDate),
+      timeSlot: `Token #${seq}`,
+      reason: reason ? String(reason).slice(0, 500) : undefined,
+      status: "confirmed",
+      bookingType: "queue",
+      queueDate: v.queueDate,
+      priorityDate: v.queueDate,
+      seq,
+      amountPaid: 0,
+      paymentStatus: "unpaid",
+      paymentMethod: "cash",
+      forMember: v.who.snapshot,
+    });
+    if ((await countFor(v.doctor._id, v.queueDate)) > DAILY_MAX) {
+      await Appointment.deleteOne({ _id: appt._id });
+      return res.status(409).json({ message: "Doctor just got fully booked. Please choose another doctor." });
+    }
+    notifyBooking(appt);
+    exports.notifyUpcoming(v.doctor._id, v.queueDate);
+    res.status(201).json({ ...appt.toObject(), amountDue: v.doctor.fees || 0 });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Booking failed. Please try again." });
   }
 };
 
@@ -244,7 +297,9 @@ exports.cancel = async (req, res) => {
     exports.notifyUpcoming(a.doctor, a.queueDate); // queue aage badhi
 
     res.json({
-      message: refundId || refund === 0
+      message: a.paymentStatus === "unpaid"
+        ? "Cancelled. Nothing was paid for this visit, so there is no refund."
+        : refundId || refund === 0
         ? `Cancelled. ₹${refund} will be refunded to your original payment method.`
         : "Cancelled. Refund is pending, our team will process it shortly.",
       refundAmount: refund,
@@ -262,6 +317,9 @@ exports.getSwitchOptions = async (req, res) => {
       _id: req.params.id, patient: req.user._id, bookingType: "queue", status: "confirmed",
     }).populate("doctor", "specialization fees");
     if (!a) return res.status(404).json({ message: "Appointment not found" });
+    if (a.paymentStatus === "unpaid") {
+      return res.status(400).json({ message: "This visit is to be paid at the hospital, so the doctor cannot be switched. Cancel it and book again." });
+    }
 
     const settings = await Q.loadSettings();
     const paid = a.amountPaid ?? a.doctor.fees ?? 0;
@@ -301,6 +359,9 @@ exports.switchDoctor = async (req, res) => {
       _id: req.params.id, patient: req.user._id, bookingType: "queue", status: "confirmed",
     }).populate("doctor", "specialization fees");
     if (!a) return res.status(404).json({ message: "Appointment not found" });
+    if (a.paymentStatus === "unpaid") {
+      return res.status(400).json({ message: "This visit is to be paid at the hospital, so the doctor cannot be switched. Cancel it and book again." });
+    }
 
     if (!mongoose.isValidObjectId(req.body.newDoctorId)) return res.status(400).json({ message: "Invalid doctor" });
     const nd = await User.findOne({

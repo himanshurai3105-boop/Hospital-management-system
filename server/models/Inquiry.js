@@ -11,11 +11,15 @@ const inquirySchema = new mongoose.Schema(
     subject: { type: String, required: true, trim: true, maxlength: 150 },
     message: { type: String, required: true, trim: true, maxlength: 2000 },
     source: { type: String, enum: ["faq", "contact"], default: "contact" },
+    // Kis baare mein hai (admin/reception isse chhaant sakte hain)
+    topic: { type: String, enum: ["appointment", "checkup", "bill", "report", "other"], default: "other" },
     status: { type: String, enum: ["new", "in_progress", "resolved"], default: "new" },
     user: { type: ObjectId, ref: "User" }, // logged-in ho to link, taaki reply uske "My Queries" mein dikhe
     reply: { type: String, maxlength: 2000 },
     repliedAt: { type: Date },
     repliedBy: { type: ObjectId, ref: "User" },
+    // Jawab patient tak kis raaste se gaya (admin ko dikhane ke liye)
+    replySent: { email: Boolean, whatsapp: Boolean },
   },
   { timestamps: true }
 );

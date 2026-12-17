@@ -7,7 +7,7 @@ body {
 }
 
 .hero-gradient {
-  background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 50%, #084298 100%);
+  background: linear-gradient(135deg, #0b7f7a 0%, #0a58ca 50%, #084298 100%);
   position: relative;
   overflow: hidden;
 }
@@ -44,7 +44,7 @@ body {
 
 .feature-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 15px 35px rgba(13, 110, 253, 0.15) !important;
+  box-shadow: 0 15px 35px rgba(11, 127, 122, 0.15) !important;
 }
 
 .feature-icon {
@@ -62,7 +62,7 @@ body {
 .stat-number {
   font-size: 2.5rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #0d6efd, #0a58ca);
+  background: linear-gradient(135deg, #0b7f7a, #0a58ca);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -80,7 +80,7 @@ body {
 
 .navbar-blur {
   backdrop-filter: blur(10px);
-  background: rgba(13, 110, 253, 0.95) !important;
+  background: rgba(11, 127, 122, 0.95) !important;
 }
 
 @media print {

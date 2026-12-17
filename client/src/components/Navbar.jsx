@@ -5,6 +5,7 @@ import { getHomeLink } from "../utils/homeRoute";
 import api from "../services/api";
 import { useLang } from "../i18n/LangContext";
 import LangToggle from "../i18n/LangToggle";
+import { HOSPITAL } from "../config/hospitalInfo";
 
 // Har role ka menu: seedha link ya group (children ke saath). badgeKey = ginti dikhane ke liye
 const MENUS = {
@@ -16,6 +17,7 @@ const MENUS = {
       label: "History",
       children: [
         { label: "Appointments", to: "/patient/history" },
+        { label: "Health Packages", to: "/patient/health-packages" },
         { label: "Refunds", to: "/patient/refunds" },
       ],
     },
@@ -82,6 +84,7 @@ const MENUS = {
     {
       label: "My Work",
       children: [
+        { label: "My Attendance", to: "/attendance" },
         { label: "My Salary", to: "/doctor/salary" },
         { label: "My Shift", to: "/doctor/my-shift" },
       ],
@@ -102,6 +105,7 @@ const MENUS = {
     { label: "Appointments", to: "/admin/appointments" },
     { label: "Queries", to: "/admin/queries", badgeKey: "queries" },
     { label: "Leaves", to: "/admin/leaves", badgeKey: "leaves" },
+    { label: "Attendance", to: "/admin/attendance" },
     {
       label: "Hospital",
       children: [
@@ -109,6 +113,8 @@ const MENUS = {
         { label: "Equipment", to: "/admin/equipment" },
         { label: "Medicines", to: "/admin/medicines" },
         { label: "Lab Tests", to: "/admin/lab-tests" },
+        { label: "Health Packages", to: "/admin/packages" },
+        { label: "Check-up Bookings", to: "/staff/checkups" },
         { label: "FAQ Manager", to: "/admin/faqs" },
       ],
     },
@@ -190,15 +196,17 @@ const Navbar = () => {
 
   // Admin: naye queries ki ginti (har 30 sec, tab wapas aane par, aur reply save hote hi)
     useEffect(() => {
-    if (user?.role !== "admin") {
+    if (user?.role !== "admin" && user?.role !== "receptionist") {
       setNewQueries(0);
       setPendingLeaves(0);
       return undefined;
     }
+    const isAdmin = user?.role === "admin";
     let alive = true;
     const load = async () => {
       if (document.hidden) return;
-      const [q, l] = await Promise.allSettled([api.get("/inquiries/stats"), api.get("/leaves/stats")]);
+      // Reception sirf queries ki ginti dekhta hai; leaves admin ke liye
+      const [q, l] = await Promise.allSettled([api.get("/inquiries/stats"), isAdmin ? api.get("/leaves/stats") : Promise.reject()]);
       if (!alive) return;
       if (q.status === "fulfilled") setNewQueries(q.value.data.new || 0);
       if (l.status === "fulfilled") setPendingLeaves(l.value.data.pending || 0);
@@ -222,7 +230,21 @@ const Navbar = () => {
   const home = getHomeLink(user);
   const rawItems =
     MENUS[user?.role] ||
-    (user ? [{ label: "Dashboard", to: home }, ...(["receptionist", "staff"].includes(user.role) ? [{ label: "My Leave", to: "/my-leave" }] : [])] : []);
+    (user
+      ? [
+          { label: "Dashboard", to: home },
+          ...(["receptionist", "staff"].includes(user.role)
+            ? [
+          ...(user?.role === "receptionist"
+            ? [{ label: "Queries", to: "/reception/queries", badgeKey: "queries" }, { label: "Queue TV", to: "/queue-display" }]
+            : []),
+          { label: "Check-ups", to: "/staff/checkups" },
+          { label: "My Leave", to: "/my-leave" },
+          { label: "My Attendance", to: "/attendance" },
+        ]
+            : []),
+        ]
+      : []);
   const items = rawItems.map((i) => ({
     ...i,
     label: tr(i.label),
@@ -233,7 +255,7 @@ const Navbar = () => {
     <nav className="app-nav" ref={ref}>
       <div className="app-nav__inner">
         <Link className="app-nav__brand" to={home}>
-          🏥 Hospital MS
+          <img src="/logo.svg" alt="" /> {HOSPITAL.name}
         </Link>
 
         <button

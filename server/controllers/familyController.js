@@ -4,6 +4,7 @@ const { RELATIONS } = require("../models/FamilyMember");
 const Appointment = require("../models/Appointment");
 const Report = require("../models/Report");
 const LabOrder = require("../models/LabOrder");
+const PackageBooking = require("../models/PackageBooking");
 const S = require("../utils/slotTime");
 
 const MAX_MEMBERS = 8;
@@ -117,7 +118,7 @@ exports.timeline = async (req, res) => {
       filter["forMember.member"] = new mongoose.Types.ObjectId(member);
     }
 
-    const [appts, reports, labs] = await Promise.all([
+    const [appts, reports, labs, checkups] = await Promise.all([
       Appointment.find({ ...filter, status: { $ne: "pending" } })
         .select("date timeSlot status bookingType doctor amountPaid paymentStatus refundAmount reason forMember createdAt")
         .populate("doctor", "name specialization")
@@ -136,6 +137,11 @@ exports.timeline = async (req, res) => {
         .populate("doctor", "name")
         .sort({ createdAt: -1 })
         .limit(300)
+        .lean(),
+      PackageBooking.find(filter)
+        .select("snapshot.name snapshot.tests date slot status amountPaid refundAmount forMember")
+        .sort({ date: -1 })
+        .limit(100)
         .lean(),
     ]);
 
@@ -178,6 +184,18 @@ exports.timeline = async (req, res) => {
         priority: l.priority,
         values: l.status === "completed" ? l.result?.values || [] : [],
         remarks: l.status === "completed" ? l.result?.remarks || "" : "",
+      })),
+      ...checkups.map((c) => ({
+        type: "checkup",
+        id: String(c._id),
+        at: new Date(`${c.date}T${c.slot}:00+05:30`),
+        who: who(c),
+        packageName: c.snapshot?.name || "Health check-up",
+        testCount: c.snapshot?.tests?.length || 0,
+        status: c.status,
+        slot: c.slot,
+        amountPaid: c.amountPaid || 0,
+        refundAmount: c.refundAmount || 0,
       })),
     ].sort((a, b) => new Date(b.at) - new Date(a.at));
 

@@ -154,4 +154,4 @@ const notifyCancelled = async (appt, refundText) => {
   }
 };
 
-module.exports = { notify, notifyBooking, notifyCancelled, waConfigured, toWaNumber, fmtDate };
+module.exports = { notify, notifyBooking, notifyCancelled, waConfigured, toWaNumber, fmtDate, sendWhatsApp };

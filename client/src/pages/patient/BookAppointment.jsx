@@ -6,6 +6,8 @@ import Navbar from "../../components/Navbar";
 import { fmtDMY } from "../../utils/dates";
 import { useAuth } from "../../context/AuthContext";
 import BookingForPicker from "../../components/BookingForPicker";
+import PayChoice from "../../components/PayChoice";
+import { useOnlineDiscount, onlineFee } from "../../utils/pricing";
 
 const diseaseMap = {
   heart: "Cardiology", chest: "Cardiology", cardiac: "Cardiology",
@@ -28,6 +30,9 @@ const shiftColors = { day: "primary", night: "dark", emergency: "danger" };
 
 const BookAppointment = () => {
   const [doctors, setDoctors] = useState([]);
+  // "online" = abhi pay (chhoot ke saath), "cash" = hospital par poori fees
+  const [payMode, setPayMode] = useState("online");
+  const discount = useOnlineDiscount();
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
@@ -180,7 +185,7 @@ const BookAppointment = () => {
   const runPayment = async (description, onSuccess) => {
     setLoading(true);
     try {
-      const { data } = await api.post("/payments/create-order", { amount: selectedDoctor.fees || 0 });
+      const { data } = await api.post("/payments/create-order", { amount: onlineFee(selectedDoctor.fees || 0, discount) });
 
       const options = {
         key: data.keyId,
@@ -208,7 +213,7 @@ const BookAppointment = () => {
             setLoading(false);
           },
         },
-        theme: { color: "#0d6efd" },
+        theme: { color: "#0b7f7a" },
         method: { netbanking: true, card: true, upi: true, wallet: true, paylater: true },
       };
 
@@ -224,9 +229,27 @@ const BookAppointment = () => {
     }
   };
 
+  // Hospital par paisa: abhi sirf booking, payment ka popup nahi
+  const bookPayAtHospital = async (url, body) => {
+    setLoading(true);
+    try {
+      await api.post(url, body);
+      toast.success(`Booked! Please pay ₹${selectedDoctor.fees || 0} at reception before your visit.`, { autoClose: 7000 });
+      navigate("/patient/history");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Booking failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleBookQueue = (e) => {
     e.preventDefault();
     if (!selectedDoctor || !availability) return;
+    if (payMode === "cash") {
+      bookPayAtHospital("/appointments/queue/book-pay-at-hospital", { doctorId: selectedDoctor._id, ...memberParam, reason });
+      return;
+    }
     runPayment(`Consultation with Dr. ${selectedDoctor.name}`, async (response) => {
      await api.post("/appointments/queue/book-with-payment", {
         doctorId: selectedDoctor._id,
@@ -257,6 +280,16 @@ const BookAppointment = () => {
       return;
     }
 
+    if (payMode === "cash") {
+      bookPayAtHospital("/appointments/scheduled/book-pay-at-hospital", {
+        doctorId: selectedDoctor._id,
+        ...memberParam,
+        date: selectedDate,
+        timeSlot: selectedSlot,
+        reason,
+      });
+      return;
+    }
     runPayment(`Consultation with Dr. ${selectedDoctor.name} on ${selectedDate}`, async (response) => {
       await api.post("/appointments/scheduled/book-with-payment", {
         doctorId: selectedDoctor._id,
@@ -281,6 +314,12 @@ const BookAppointment = () => {
     if (doc) setTimeout(() => handleSelectDoctor(doc), 0);
     else toast.info("This doctor is not taking bookings right now. Please choose another doctor.");
   }, [wantedDoctor, doctors]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const payLabel = !selectedDoctor
+    ? ""
+    : payMode === "cash"
+    ? `Confirm booking, pay ₹${selectedDoctor.fees || 0} at the hospital`
+    : `Pay ₹${onlineFee(selectedDoctor.fees || 0, discount)} & confirm booking`;
 
   const dailyDoctors = doctors.filter((d) => d.bookingType !== "scheduled");
   const specialDoctors = doctors.filter((d) => d.bookingType === "scheduled");
@@ -501,8 +540,9 @@ const BookAppointment = () => {
                           <label className="form-label">Reason (optional)</label>
                           <textarea className="form-control" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
                         </div>
+                        <PayChoice fees={selectedDoctor.fees || 0} discount={discount} value={payMode} onChange={setPayMode} />
                         <button type="submit" className="btn btn-success w-100" disabled={loading}>
-                          {loading ? "Processing..." : `Pay ₹${selectedDoctor.fees || 0} & Confirm Booking`}
+                          {loading ? "Processing..." : payLabel}
                         </button>
                       </form>
                     )}
@@ -531,15 +571,16 @@ const BookAppointment = () => {
                       )}
                         </div>
                     <p className="text-muted small mb-3">
-                      Consultation Fee: <strong>₹{selectedDoctor.fees || 0}</strong> — payment required to confirm booking
+                      Consultation Fee: <strong>₹{selectedDoctor.fees || 0}</strong>
                     </p>
                     <form onSubmit={handleBookQueue}>
                       <div className="mb-3">
                         <label className="form-label">Reason (optional)</label>
                         <textarea className="form-control" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
                       </div>
+                      <PayChoice fees={selectedDoctor.fees || 0} discount={discount} value={payMode} onChange={setPayMode} />
                       <button type="submit" className="btn btn-success w-100" disabled={loading}>
-                        {loading ? "Processing..." : `Pay ₹${selectedDoctor.fees || 0} & Confirm Booking`}
+                        {loading ? "Processing..." : payLabel}
                       </button>
                     </form>
                   </>

@@ -3,8 +3,9 @@ import { toast } from "react-toastify";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../i18n/LangContext";
+import { TOPICS } from "../utils/queryTopics";
 
-const empty = { name: "", email: "", phone: "", subject: "", message: "", website: "" };
+const empty = { name: "", email: "", phone: "", topic: "", subject: "", message: "", website: "" };
 
 const InquiryForm = ({ source = "contact", title = "Ask us a question", subtitle = "All fields are required. We reply by phone or email." }) => {
   const { user } = useAuth();
@@ -32,6 +33,7 @@ const InquiryForm = ({ source = "contact", title = "Ask us a question", subtitle
   const submit = async (e) => {
     e.preventDefault();
     if (f.name.trim().length < 2) return toast.error(t("Please enter your full name"));
+    if (!f.topic) return toast.error(t("Please choose what your message is about"));
     if (!/^[6-9]\d{9}$/.test(f.phone)) return toast.error(t("Please enter a valid 10-digit phone number"));
     if (f.subject.trim().length < 3) return toast.error(t("Please add a subject"));
     if (f.message.trim().length < 10) return toast.error(t("Please write at least 10 characters in your message"));
@@ -53,7 +55,7 @@ const InquiryForm = ({ source = "contact", title = "Ask us a question", subtitle
       <div className="pub-form pub-form--done">
         <span className="pub-form__done-icon" aria-hidden="true">✓</span>
         <h3>{t("Message sent")}</h3>
-        <p>{t("Thank you. Our team will contact you on the phone number or email you gave.")}</p>
+        <p>{t("Thank you. Our front desk team will reply by email, usually within one working day.")}</p>
         {doneRef !== "-" && <p className="pub-form__ref">{t("Reference number:")} <strong>{doneRef}</strong></p>}
         {user && <p className="small">{t("You can see our reply under Help, My queries.")}</p>}
         <button type="button" className="pub-btn pub-btn--ghost" onClick={() => setDoneRef(null)}>{t("Send another message")}</button>
@@ -82,6 +84,13 @@ const InquiryForm = ({ source = "contact", title = "Ask us a question", subtitle
           <div className="col-md-6">
             <label className="form-label" htmlFor={`${source}-phone`}>{t("Mobile number")}</label>
             <input id={`${source}-phone`} type="tel" name="phone" className="form-control" inputMode="numeric" placeholder={t("10 digits")} autoComplete="tel-national" value={f.phone} onChange={change} required />
+          </div>
+          <div className="col-12">
+            <label className="form-label" htmlFor={`${source}-topic`}>{t("What is it about?")}</label>
+            <select id={`${source}-topic`} name="topic" className="form-select" value={f.topic} onChange={change} required>
+              <option value="" disabled>{t("Choose one")}</option>
+              {TOPICS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
+            </select>
           </div>
           <div className="col-12">
             <label className="form-label" htmlFor={`${source}-subject`}>{t("Subject")}</label>

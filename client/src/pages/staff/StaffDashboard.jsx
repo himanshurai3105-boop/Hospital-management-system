@@ -3,6 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import DashboardHero from "../../components/DashboardHero";
 import Navbar from "../../components/Navbar";
+import AttendanceCard from "../../components/AttendanceCard";
 
 const months = [
   "January", "February", "March", "April", "May", "June",
@@ -10,7 +11,7 @@ const months = [
 ];
 
 const StaffDashboard = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [salaries, setSalaries] = useState([]);
 
   useEffect(() => {
@@ -27,15 +28,11 @@ const StaffDashboard = () => {
 
   return (
     <>
-      <nav className="navbar navbar-expand-lg navbar-dark bg-primary px-3">
-        <span className="navbar-brand">🏥 Hospital MS — Staff Portal</span>
-        <div className="ms-auto">
-          <button className="btn btn-light btn-sm" onClick={logout}>Logout</button>
-        </div>
-      </nav>
+      <Navbar />
 
       <div className="container mt-4">
-        <DashboardHero icon="🛎️" title="Front Desk" subtitle="Welcome back." />
+        <DashboardHero icon="🧑‍⚕️" title="Staff Portal" subtitle={`Welcome back, ${user?.name || ""}.`} />
+        <AttendanceCard />
         <h3 className="mb-4">Welcome, {user?.name}</h3>
 
         <h5 className="mb-3">My Salary History</h5>

@@ -5,7 +5,7 @@ import InquiryForm from "../components/InquiryForm";
 import VisitUs from "../components/public/VisitUs";
 import Icon from "../components/public/Icon";
 import { HOSPITAL } from "../config/hospitalInfo";
-import { telHref, fmtPhone, waLink } from "../utils/publicLinks";
+import { telHref, fmtPhone, waLink, ambulancePhone } from "../utils/publicLinks";
 import { useLang } from "../i18n/LangContext";
 
 const SOCIAL_LABELS = { facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", instagram: "Instagram", youtube: "YouTube" };
@@ -58,12 +58,12 @@ const ContactPage = () => {
                 </a>
               ))}
               {HOSPITAL.phone && (
-                <a className="pub-contact pub-contact--emergency" href={telHref(HOSPITAL.phone)}>
+                <a className="pub-contact pub-contact--emergency" href={telHref(ambulancePhone(HOSPITAL))}>
                   <span className="pub-contact__icon"><Icon name="ambulance" size={24} /></span>
-                  <h2>{t("Medical emergency")}</h2>
-                  <b className="pub-contact__value">{t("Call 112 or {phone}", { phone: fmtPhone(HOSPITAL.phone) })}</b>
+                  <h2>{t("Ambulance and emergency")}</h2>
+                  <b className="pub-contact__value">{t("Call 112 or {phone}", { phone: fmtPhone(ambulancePhone(HOSPITAL)) })}</b>
                   <p>{emergencyHours ? `${t("Emergency OPD:")} ${t(emergencyHours)}. ` : ""}{t("Do not use the form below for emergencies.")}</p>
-                  <span className="pub-contact__action">{t("Call emergency")} <Icon name="arrowRight" size={16} /></span>
+                  <span className="pub-contact__action">{t("Call an ambulance")} <Icon name="arrowRight" size={16} /></span>
                 </a>
               )}
             </div>
@@ -82,6 +82,7 @@ const ContactPage = () => {
                   </p>
                   <ul className="pub-checks">
                     <li><Icon name="clock" size={18} /><span>{t("To see a doctor,")} <Link to="/patient/book-appointment?type=daily">{t("book a token online")}</Link> {t("instead of waiting for a reply.")}</span></li>
+                    <li><Icon name="receipt" size={18} /><span>{t("Every message gets a reference number. Our front desk team reads it and replies by email, usually within one working day.")}</span></li>
                     <li><Icon name="shield" size={18} /><span>{t("Logged in? You can follow our reply under Help, My queries.")}</span></li>
                     <li><Icon name="file" size={18} /><span>{t("Quick answers about booking, refunds and reports are in the")} <Link to="/faq">{t("FAQ")}</Link>.</span></li>
                   </ul>

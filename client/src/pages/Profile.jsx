@@ -3,6 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 import { toast } from "react-toastify";
 import Navbar from "../components/Navbar";
+import DoctorProfileFields from "../components/DoctorProfileFields";
+import { emptyDoctorProfile, doctorProfileFrom, doctorProfilePayload } from "../utils/doctorSchedule";
 
 const Profile = () => {
   const { user } = useAuth();
@@ -12,6 +14,7 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
   const [pwLoading, setPwLoading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [docProfile, setDocProfile] = useState(emptyDoctorProfile());
   const fileInputRef = useRef();
 
   const fetchProfile = async () => {
@@ -27,8 +30,8 @@ const Profile = () => {
         specialization: res.data.specialization || "",
         experience: res.data.experience || "",
         fees: res.data.fees || "",
-        availableTime: res.data.availableTime || "",
       });
+      setDocProfile(doctorProfileFrom(res.data));
     } catch (error) {
       toast.error("Failed to load profile");
     }
@@ -73,7 +76,9 @@ const Profile = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await api.put("/auth/me", formData);
+      const body = profile?.role === "doctor" ? { ...formData, ...doctorProfilePayload(docProfile) } : formData;
+      const res = await api.put("/auth/me", body);
+      if (res.data?.role === "doctor") setDocProfile(doctorProfileFrom(res.data));
       setProfile(res.data);
       toast.success("Profile updated successfully!");
     } catch (error) {
@@ -130,12 +135,12 @@ const Profile = () => {
                     src={profile.profilePhoto}
                     alt="Profile"
                     className="rounded-circle"
-                    style={{ width: "80px", height: "80px", objectFit: "cover", border: "3px solid #0d6efd" }}
+                    style={{ width: "80px", height: "80px", objectFit: "cover", border: "3px solid #0b7f7a" }}
                   />
                 ) : (
                   <div
                     className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-                    style={{ width: "80px", height: "80px", background: "linear-gradient(135deg, #0d6efd, #6f42c1)", fontSize: "1.8rem" }}
+                    style={{ width: "80px", height: "80px", background: "linear-gradient(135deg, #0b7f7a, #6f42c1)", fontSize: "1.8rem" }}
                   >
                     {profile.name?.charAt(0) || "U"}
                   </div>
@@ -232,9 +237,10 @@ const Profile = () => {
                         <input type="number" name="fees" className="form-control" value={formData.fees} onChange={handleChange} />
                       </div>
                     </div>
+                    <h6 className="mt-4 mb-1">Your page on the hospital website</h6>
+                    <p className="small text-muted">Patients see this on the Doctors page and on your profile page.</p>
                     <div className="mb-3">
-                      <label className="form-label">Available Time</label>
-                      <input type="text" name="availableTime" className="form-control" value={formData.availableTime} onChange={handleChange} placeholder="e.g. 10:00 AM - 4:00 PM" />
+                      <DoctorProfileFields value={docProfile} onChange={setDocProfile} />
                     </div>
                   </>
                 )}

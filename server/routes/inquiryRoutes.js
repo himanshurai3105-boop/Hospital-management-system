@@ -16,8 +16,9 @@ const createLimiter = rateLimit({
 
 router.post("/", createLimiter, c.createInquiry);
 router.get("/my", protect, c.getMyInquiries);
-router.get("/stats", protect, authorize("admin"), c.getStats);
-router.get("/", protect, authorize("admin"), c.listInquiries);
-router.put("/:id", protect, authorize("admin"), c.updateInquiry);
+// Admin aur front desk (reception) dono dekhte aur jawab dete hain
+router.get("/stats", protect, authorize("admin", "receptionist"), c.getStats);
+router.get("/", protect, authorize("admin", "receptionist"), c.listInquiries);
+router.put("/:id", protect, authorize("admin", "receptionist"), c.updateInquiry);
 
 module.exports = router;

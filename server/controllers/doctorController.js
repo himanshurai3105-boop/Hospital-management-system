@@ -2,6 +2,9 @@ const User = require("../models/User");
 const Appointment = require("../models/Appointment");
 const Report = require("../models/Report");
 const RoomBooking = require("../models/RoomBooking");
+const mongoose = require("mongoose");
+const S = require("../utils/slotTime");
+const { cleanDoctorProfile, PUBLIC_DOCTOR_FIELDS } = require("../utils/doctorProfile");
 
 // @route GET /api/doctors
 // @desc  Get all doctors (public - for patients to browse)
@@ -25,7 +28,7 @@ exports.getAllDoctors = async (req, res) => {
     }
 
     // Public list: doctor ka email/phone/salary kabhi bahar nahi
-    const doctors = await User.find(filter).select("name specialization experience fees shiftType bookingType avgConsultationTime profilePhoto availableDays availableTime dailyCapacity").lean();
+    const doctors = await User.find(filter).select(PUBLIC_DOCTOR_FIELDS).lean();
 
     const ratings = await Feedback.aggregate([
       { $group: { _id: "$doctor", avgRating: { $avg: "$rating" }, totalReviews: { $sum: 1 } } },
@@ -38,10 +41,9 @@ exports.getAllDoctors = async (req, res) => {
       };
     });
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
+    // "Aaj" India (IST) ke hisaab se, server UTC me chalta hai
+    const { start: startOfDay, end: dayEnd } = S.dayRange(S.getTodayStr());
+    const endOfDay = new Date(dayEnd.getTime() - 1);
 
     const todayCounts = await Appointment.aggregate([
       { $match: { date: { $gte: startOfDay, $lte: endOfDay }, status: { $ne: "cancelled" } } },
@@ -151,11 +153,36 @@ exports.getPatientProfile = async (req, res) => {
 // @desc  Get single doctor by id
 exports.getDoctorById = async (req, res) => {
   try {
-    const doctor = await User.findOne({ _id: req.params.id, role: "doctor", isActive: { $ne: false } }).select("name specialization experience fees shiftType bookingType avgConsultationTime profilePhoto availableDays availableTime dailyCapacity");
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Doctor not found" });
+    const doctor = await User.findOne({ _id: req.params.id, role: "doctor", isActive: { $ne: false } })
+      .select(PUBLIC_DOCTOR_FIELDS)
+      .lean();
     if (!doctor) {
       return res.status(404).json({ message: "Doctor not found" });
     }
-    res.json(doctor);
+    // Profile page ke liye rating aur haal ke reviews (patient ka sirf pehla naam)
+    const Feedback = require("../models/Feedback");
+    const [agg] = await Feedback.aggregate([
+      { $match: { doctor: doctor._id } },
+      { $group: { _id: null, avg: { $avg: "$rating" }, n: { $sum: 1 } } },
+    ]);
+    const recent = await Feedback.find({ doctor: doctor._id, comment: { $nin: [null, ""] } })
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .populate("patient", "name")
+      .lean();
+    res.json({
+      ...doctor,
+      avgRating: agg ? Math.round(agg.avg * 10) / 10 : 0,
+      totalReviews: agg?.n || 0,
+      reviews: recent.map((f) => ({
+        _id: f._id,
+        rating: f.rating,
+        comment: f.comment,
+        name: String(f.patient?.name || "Patient").split(/\s+/)[0],
+        at: f.createdAt,
+      })),
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -170,12 +197,17 @@ exports.updateDoctorProfile = async (req, res) => {
     }
 
     // fees aur specialization sirf admin badal sakta hai
-    const allowedFields = ["name", "phone", "experience", "availableDays", "availableTime"];
+    const allowedFields = ["name", "phone", "experience"];
 
     const updates = {};
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
     });
+    try {
+      Object.assign(updates, cleanDoctorProfile(req.body));
+    } catch (e) {
+      return res.status(e.status || 400).json({ message: e.message });
+    }
 
     const doctor = await User.findByIdAndUpdate(req.user._id, updates, {
       new: true,

@@ -8,11 +8,15 @@ export const ADMIN_TILES = [
   { to: "/admin/rooms", icon: "🛏️", title: "Rooms", text: "Rooms, beds and occupancy" },
   { to: "/admin/medicines", icon: "💊", title: "Medicines", text: "Stock and prices" },
   { to: "/admin/lab-tests", icon: "🧪", title: "Lab Tests", text: "Test catalog and ranges" },
+  { to: "/admin/packages", icon: "🫀", title: "Health Check-ups", text: "Packages, prices and tests" },
+  { to: "/staff/checkups", icon: "🗓️", title: "Check-up Bookings", text: "Who is coming for tests today" },
   { to: "/admin/equipment", icon: "🩺", title: "Equipment", text: "Machines and usage" },
   { to: "/admin/payroll", icon: "💰", title: "Payroll", text: "Salaries and payouts" },
   { to: "/admin/shift-settings", icon: "⏰", title: "Shift Settings", text: "Timings, lunch, booking window" },
   { to: "/admin/receptionists", icon: "🛎️", title: "Receptionists", text: "Front desk accounts" },
   { to: "/admin/staff", icon: "👥", title: "Staff", text: "Pharmacist, lab, nurses and more" },
+  { to: "/admin/attendance", icon: "🕘", title: "Attendance", text: "Who checked in today" },
+  { to: "/admin/queries", icon: "💬", title: "Patient Queries", text: "Messages from the website" },
 ];
 
 export const DOCTOR_TILES = [

@@ -121,3 +121,14 @@ exports.seedDefaults = async (req, res) => {
     sendError(res, error, "Could not add default tests");
   }
 };
+
+// GET /api/lab/public-tests  (website: sabke liye, sirf naam/category/daam; parameters nahi)
+exports.publicTests = async (req, res) => {
+  try {
+    const { LAB_CATEGORIES } = require("../utils/labCategories");
+    const tests = await LabTest.find({ isActive: true, price: { $gt: 0 } }).select("name category price").sort({ category: 1, name: 1 }).lean();
+    res.json({ categories: LAB_CATEGORIES, tests });
+  } catch (error) {
+    sendError(res, error, "Could not load the tests");
+  }
+};

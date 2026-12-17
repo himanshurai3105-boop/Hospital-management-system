@@ -15,6 +15,9 @@ const catalogReaders = (req, res, next) => {
   return res.status(403).json({ message: "Not allowed" });
 };
 
+// ----- website (login ke bina) -----
+router.get("/public-tests", c.publicTests);
+
 // ----- catalog -----
 router.get("/tests", protect, catalogReaders, c.listTests);
 router.post("/tests/seed-defaults", protect, authorize("admin"), c.seedDefaults);

@@ -7,6 +7,9 @@ export const bookLink = (user, type = "daily", doctorId) => {
   return `/patient/book-appointment?type=${type}${doctorId ? `&doctor=${doctorId}` : ""}`;
 };
 
+// Ambulance ka number (alag na ho to hospital ka)
+export const ambulancePhone = (H) => H.ambulancePhone || H.phone || "";
+
 export const telHref = (phone) => `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
 
 // Specialization ka rang: naam se hamesha ek hi rang [background, text]

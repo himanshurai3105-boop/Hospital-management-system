@@ -132,15 +132,17 @@ exports.verifyAppointmentPayment = async (req, res) => {
     const appointment = await Appointment.findOne({ _id: appointmentId, patient: req.user._id }).populate("doctor", "fees");
     if (!appointment) return res.status(404).json({ message: "Appointment not found" });
     if (appointment.paymentStatus !== "unpaid") return res.status(409).json({ message: "This appointment is already paid" });
+    // Patient khud online de raha hai: online wali chhoot milti hai
+    const dueOnline = require("../utils/pricing").onlineFee(appointment.doctor?.fees || 0);
 
     const saved = await settle(res, {
       body: req.body,
-      expectedRupees: appointment.doctor?.fees || 0,
+      expectedRupees: dueOnline,
       patient: req.user._id,
       markPaid: (ids) =>
         Appointment.findOneAndUpdate(
           { _id: appointment._id, paymentStatus: "unpaid" },
-          { $set: { paymentStatus: "paid", ...ids } },
+          { $set: { paymentStatus: "paid", paymentMethod: "online", amountPaid: dueOnline, ...ids } },
           { new: true }
         ),
     });

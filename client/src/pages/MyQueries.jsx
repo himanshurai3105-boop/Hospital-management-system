@@ -40,7 +40,7 @@ const MyQueries = () => {
         )}
 
         {items?.map((it) => {
-          const st = STATUS[it.status];
+          const st = STATUS[it.status] || STATUS.new;
           return (
             <div key={it._id} className="card shadow-sm p-3 mb-3">
               <div className="d-flex justify-content-between flex-wrap gap-2">

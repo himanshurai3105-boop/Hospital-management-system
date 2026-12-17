@@ -1,35 +1,45 @@
 import { Link } from "react-router-dom";
+import { HOSPITAL } from "../config/hospitalInfo";
+import { telHref } from "../utils/publicLinks";
 
-const AuthLayout = ({ title, subtitle, children, footer }) => (
-  <div className="auth-shell">
-    <aside className="auth-aside">
-      <Link to="/" className="auth-aside__brand">🏥 CityCare Hospital</Link>
+// Login / Signup / Password pages ka dhaancha: bayen hospital ki photo, dayen form
+const AuthLayout = ({ title, subtitle, children, footer }) => {
+  const img = HOSPITAL.photos?.login;
+  return (
+    <div className="auth-shell">
+      <aside className="auth-aside" style={img ? { "--auth-img": `url("${img}")` } : undefined}>
+        <Link to="/" className="auth-aside__brand">
+          <img src="/logo.svg" alt="" /> {HOSPITAL.name}
+        </Link>
 
-      <div className="auth-stack" aria-hidden="true">
-        <div className="auth-chip auth-chip--1">📅 Book a doctor in a few taps</div>
-        <div className="auth-chip auth-chip--2">⏱️ Follow your queue live</div>
-        <div className="auth-chip auth-chip--3">🧪 Lab reports, online</div>
-      </div>
+        <h2>Care that fits your day</h2>
+        <p>Book visits, follow your turn live and keep every report in one safe place.</p>
+        <ul className="auth-points">
+          <li>Same-day tokens and specialist appointments</li>
+          <li>Prescriptions and lab results online</li>
+          <li>One account for the whole family</li>
+        </ul>
+        {HOSPITAL.phone && (
+          <p className="auth-help">
+            Need help? Call <a href={telHref(HOSPITAL.phone)}>{HOSPITAL.phone}</a>
+          </p>
+        )}
+      </aside>
 
-      <h2>Care that fits your day</h2>
-      <p>Book visits, track your turn and keep every report in one safe place.</p>
-      <ul className="auth-points">
-        <li>✅ Daily and specialist appointments</li>
-        <li>✅ Prescriptions and lab results</li>
-        <li>✅ Works on phone, tablet and laptop</li>
-      </ul>
-    </aside>
-
-    <main className="auth-main">
-      <Link to="/" className="auth-mobile-brand">🏥 CityCare Hospital</Link>
-      <div className="auth-card">
-        <h3 className="mb-1">{title}</h3>
-        {subtitle && <p className="text-muted mb-4">{subtitle}</p>}
-        {children}
-        <p className="text-center mt-4 mb-0">{footer}</p>
-      </div>
-    </main>
-  </div>
-);
+      <main className="auth-main">
+        <Link to="/" className="auth-mobile-brand">
+          <img src="/logo.svg" alt="" /> {HOSPITAL.name}
+        </Link>
+        <div className="auth-card">
+          <h3 className="mb-1">{title}</h3>
+          {subtitle && <p className="text-muted mb-4">{subtitle}</p>}
+          {children}
+          <p className="text-center mt-4 mb-0">{footer}</p>
+        </div>
+        <Link to="/" className="auth-back mt-3">← Back to the website</Link>
+      </main>
+    </div>
+  );
+};
 
 export default AuthLayout;

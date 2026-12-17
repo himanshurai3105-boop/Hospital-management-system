@@ -8,6 +8,8 @@ const isStr = (v) => typeof v === "string";
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STATUSES = ["new", "in_progress", "resolved"];
+const TOPICS = ["appointment", "checkup", "bill", "report", "other"];
+const TOPIC_TEXT = { appointment: "Appointment", checkup: "Health check-up or lab test", bill: "Bill or payment", report: "Reports", other: "Other" };
 
 // "+91 98765 43210", "09876543210" jaise formats ko 10 digit mein badalta hai
 const normalizePhone = (raw) => {
@@ -77,6 +79,7 @@ exports.createInquiry = async (req, res) => {
           reference: newReference(),
           name, email, phone, subject, message,
           source: b.source === "faq" ? "faq" : "contact",
+          topic: TOPICS.includes(b.topic) ? b.topic : "other",
           user: user?._id,
         });
       } catch (e) {
@@ -84,6 +87,17 @@ exports.createInquiry = async (req, res) => {
       }
     }
     if (!doc) return res.status(500).json({ message: "Could not send your message. Please try again." });
+
+    // Bhejne wale ko pushti (mailer set ho tab), taaki reference number unke paas rahe
+    const M = require("../utils/mailer");
+    if (M.mailConfigured()) M.sendMailSafe({
+      to: doc.email,
+      subject: `We received your message (${doc.reference})`,
+      html: M.layout(
+        "We received your message",
+        `<p>Hello ${M.escHtml(doc.name)},</p><p>Thank you for writing to us about <strong>${M.escHtml(doc.subject)}</strong>. Our front desk team will reply by email${require("../utils/notify").waConfigured() ? " and WhatsApp" : ""}, usually within one working day.</p><p>Your reference number is <strong>${doc.reference}</strong>.</p><p>For a medical emergency, please call 112 or come to the emergency desk.</p>`
+      ),
+    });
 
     res.status(201).json({ ok: true, reference: doc.reference });
   } catch (error) {
@@ -114,6 +128,7 @@ exports.listInquiries = async (req, res) => {
     const limit = 20;
     const filter = {};
     if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
+    if (TOPICS.includes(req.query.topic)) filter.topic = req.query.topic;
 
     const q = isStr(req.query.q) ? req.query.q.trim() : "";
     if (q) {
@@ -168,16 +183,28 @@ exports.updateInquiry = async (req, res) => {
       }
     }
 
+    if (replyChanged && item.status === "new") item.status = "in_progress";
     await item.save();
-        if (replyChanged) {
-      require("../utils/mailer").sendMailSafe({
-        to: item.email,
-        subject: `Re: ${item.subject} (${item.reference})`,
-        html: require("../utils/mailer").layout(
-          "We replied to your query",
-          `<p>Hello ${require("../utils/mailer").escHtml(item.name)},</p><p>${require("../utils/mailer").escHtml(item.reply).replace(/\n/g, "<br>")}</p>`
-        ),
-      });
+    if (replyChanged) {
+      // Jawab: email + WhatsApp (jo set ho). Kis raaste se gaya, wo save karte hain.
+      const M = require("../utils/mailer");
+      const N = require("../utils/notify");
+      const [mailed, waSent] = await Promise.all([
+        M.mailConfigured()
+          ? M.sendMail({
+              to: item.email,
+              subject: `Re: ${item.subject} (${item.reference})`,
+              html: M.layout(
+                "We replied to your query",
+                `<p>Hello ${M.escHtml(item.name)},</p><p>${M.escHtml(item.reply).replace(/\n/g, "<br>")}</p><p style="color:#667">Reference: ${item.reference}</p>`
+              ),
+            }).then(() => true, (e) => (console.error("Query reply mail failed:", e.message), false))
+          : false,
+        // Meta template: hms_query_reply  {{1}} naam, {{2}} reference, {{3}} jawab (shuru ke 200 akshar)
+        N.sendWhatsApp(item.phone, "hms_query_reply", [item.name, item.reference, item.reply]),
+      ]);
+      item.replySent = { email: !!mailed, whatsapp: !!waSent };
+      await item.save();
     }
     res.json(item);
   } catch (error) {
